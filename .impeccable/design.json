@@ -1,0 +1,427 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T23:45:30.705Z",
+  "title": "Design System: Wortwerk",
+  "extensions": {
+    "colorMeta": {
+      "forest-ink": {
+        "role": "primary",
+        "displayName": "Forest Ink",
+        "canonical": "oklch(25.2% 0.026 160.6)",
+        "tonalRamp": [
+          "#070d0a",
+          "#1c2721",
+          "#34443b",
+          "#516259",
+          "#718278",
+          "#93a39a",
+          "#bdc7c1",
+          "#eaf0ec"
+        ]
+      },
+      "workshop-sun": {
+        "role": "primary",
+        "displayName": "Workshop Sun",
+        "canonical": "oklch(84.4% 0.131 88.4)",
+        "tonalRamp": [
+          "#140800",
+          "#371f00",
+          "#5c3800",
+          "#7c5700",
+          "#9d7700",
+          "#ba9a46",
+          "#d6c293",
+          "#fbeecc"
+        ]
+      },
+      "growth-green": {
+        "role": "secondary",
+        "displayName": "Growth Green",
+        "canonical": "oklch(49.3% 0.097 153.7)",
+        "tonalRamp": [
+          "#001004",
+          "#002d13",
+          "#004e26",
+          "#296d43",
+          "#4b8e62",
+          "#76ae87",
+          "#adceb6",
+          "#def6e4"
+        ]
+      },
+      "sage-mint": {
+        "role": "secondary",
+        "displayName": "Sage Mint",
+        "canonical": "oklch(83.8% 0.042 148.5)",
+        "tonalRamp": [
+          "#060d07",
+          "#1a281c",
+          "#304633",
+          "#4d6450",
+          "#6d8570",
+          "#90a592",
+          "#bbc8bd",
+          "#e8f1e9"
+        ]
+      },
+      "kiln-rust": {
+        "role": "tertiary",
+        "displayName": "Kiln Rust",
+        "canonical": "oklch(68.8% 0.155 41.3)",
+        "tonalRamp": [
+          "#1f0000",
+          "#4c0000",
+          "#7c0800",
+          "#a13400",
+          "#c65728",
+          "#e1815c",
+          "#f1b49d",
+          "#ffe3d3"
+        ]
+      },
+      "rust-text": {
+        "role": "tertiary",
+        "displayName": "Rust Text",
+        "canonical": "oklch(49.5% 0.143 39.1)",
+        "tonalRamp": [
+          "#1e0100",
+          "#4a0500",
+          "#791200",
+          "#9d3811",
+          "#c25a36",
+          "#dd8365",
+          "#eeb5a2",
+          "#ffe4d6"
+        ]
+      },
+      "warm-paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "oklch(96.1% 0.011 89.7)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#252420",
+          "#424039",
+          "#605d57",
+          "#807d76",
+          "#a19e98",
+          "#c5c4c0",
+          "#efeeeb"
+        ]
+      },
+      "cream-card": {
+        "role": "neutral",
+        "displayName": "Cream Card",
+        "canonical": "oklch(99.4% 0.008 91.5)",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#252421",
+          "#41403b",
+          "#5f5d58",
+          "#7f7d78",
+          "#a09e9a",
+          "#c5c4c1",
+          "#efeeec"
+        ]
+      },
+      "moss-muted": {
+        "role": "neutral",
+        "displayName": "Moss Muted",
+        "canonical": "oklch(51.5% 0.019 156.5)",
+        "tonalRamp": [
+          "#090c0a",
+          "#1f2621",
+          "#38433c",
+          "#556159",
+          "#748179",
+          "#97a29a",
+          "#bfc6c1",
+          "#ebf0ed"
+        ]
+      },
+      "pencil-line": {
+        "role": "neutral",
+        "displayName": "Pencil Line",
+        "canonical": "oklch(90.3% 0.017 91.6)",
+        "tonalRamp": [
+          "#0c0b08",
+          "#26241d",
+          "#434036",
+          "#615d53",
+          "#817d72",
+          "#a19e95",
+          "#c6c4be",
+          "#f0eeea"
+        ]
+      },
+      "soft-wash": {
+        "role": "neutral",
+        "displayName": "Soft Wash",
+        "canonical": "oklch(93.1% 0.017 91.6)",
+        "tonalRamp": [
+          "#0c0b08",
+          "#26241d",
+          "#434036",
+          "#615d53",
+          "#817d72",
+          "#a19e95",
+          "#c6c4be",
+          "#f0eeea"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles (h1); 34px on phones."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section and card titles (h2), including hero cards."
+      },
+      "prompt": {
+        "displayName": "Prompt",
+        "purpose": "The German or English prompt in practice; Fraunces carries the German."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and list-item titles (h3)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All running text and controls."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Meta lines, captions, hints, translations."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase eyebrows in rust-text or sun."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ambient-sheet",
+        "value": "0 10px 30px rgba(23,38,30,.07)",
+        "purpose": "Resting lift of a paper sheet and card hover lift (dark: 0 10px 30px rgba(0,0,0,.35))."
+      },
+      {
+        "name": "key-ledge",
+        "value": "0 2px 0 #e0dccf",
+        "purpose": "Solid ledge under answer choices and letter tiles; takes the feedback colour on correct and wrong."
+      },
+      {
+        "name": "segment-lift",
+        "value": "0 1px 3px rgba(23,38,30,.12)",
+        "purpose": "Active segment of a segmented filter."
+      },
+      {
+        "name": "bottom-sheet",
+        "value": "0 -12px 30px rgba(23,38,30,.12)",
+        "purpose": "Phone feedback sheet rising from below."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-colour",
+        "value": "150ms ease",
+        "purpose": "Background and border colour changes on buttons and tabs."
+      },
+      {
+        "name": "press",
+        "value": "transform 100ms; scale(.98)",
+        "purpose": "Press feedback on buttons, choices, cards and tiles."
+      },
+      {
+        "name": "card-hover",
+        "value": "180ms; translateY(-2px)",
+        "purpose": "Desktop lesson-card hover lift."
+      },
+      {
+        "name": "meter-fill",
+        "value": "width 200ms",
+        "purpose": "Grammar meter segments; disabled under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tiny",
+        "value": "359px"
+      },
+      {
+        "name": "narrow-android",
+        "value": "430px"
+      },
+      {
+        "name": "phone",
+        "value": "480px"
+      },
+      {
+        "name": "tablet",
+        "value": "760px"
+      },
+      {
+        "name": "hero-stack",
+        "value": "1000px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The default action: start, check, continue.",
+      "html": "<button class=\"ds-btn-primary\">Continue</button>",
+      "css": ".ds-btn-primary{min-height:48px;padding:11px 18px;border:1px solid var(--ink,#17261e);border-radius:14px;background:var(--ink,#17261e);color:#fff;font:750 16px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .15s,border-color .15s,transform .1s}.ds-btn-primary:hover{background:#24382c}.ds-btn-primary:active{transform:scale(.98)}.ds-btn-primary:focus-visible{outline:3px solid #8c6711;outline-offset:3px;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Alternative actions: back, practise mistakes, restore.",
+      "html": "<button class=\"ds-btn-secondary\">Practise mistakes again</button>",
+      "css": ".ds-btn-secondary{min-height:48px;padding:11px 18px;border:1px solid #d9d5c8;border-radius:14px;background:var(--card,#fffdf7);color:var(--ink,#17261e);font:750 16px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:border-color .15s,transform .1s}.ds-btn-secondary:hover{border-color:var(--ink,#17261e)}.ds-btn-secondary:active{transform:scale(.98)}.ds-btn-secondary:focus-visible{outline:3px solid #8c6711;outline-offset:3px;}"
+    },
+    {
+      "name": "Guided Practice Hero",
+      "kind": "card",
+      "refersTo": "hero-card",
+      "description": "The one deep-green hero per screen, with sun eyebrow, plan chips and the sun button.",
+      "html": "<section class=\"ds-hero\"><span class=\"ds-hero-eyebrow\">Next up</span><h2 class=\"ds-hero-title\">Guided practice</h2><ul class=\"ds-hero-chips\"><li>3 checks due</li><li>7 new words</li></ul><button class=\"ds-hero-btn\">Start practice</button></section>",
+      "css": ".ds-hero{max-width:520px;padding:24px 26px;border-radius:24px;background:#17261e;color:#fffdf7;font:16px/1.45 Inter,ui-sans-serif,system-ui,sans-serif}.ds-hero-eyebrow{text-transform:uppercase;letter-spacing:.12em;font-weight:750;font-size:12px;color:#efc75e}.ds-hero-title{margin:6px 0 0;font:600 30px/1.1 Fraunces,Georgia,serif;letter-spacing:-.015em}.ds-hero-chips{list-style:none;margin:12px 0 18px;padding:0;display:flex;flex-wrap:wrap;gap:6px}.ds-hero-chips li{padding:5px 11px;border-radius:999px;background:#2a3c31;color:#e4ebe5;font-size:13px;font-weight:600}.ds-hero-btn{min-height:52px;width:100%;padding:11px 18px;border:1px solid #efc75e;border-radius:14px;background:#efc75e;color:#17261e;font:750 16px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .15s,transform .1s}.ds-hero-btn:hover{background:#f4d57f}.ds-hero-btn:active{transform:scale(.98)}.ds-hero-btn:focus-visible{outline:3px solid #efc75e;outline-offset:3px}"
+    },
+    {
+      "name": "Answer Choices",
+      "kind": "custom",
+      "refersTo": "answer-choice",
+      "description": "Signature answer tiles with key hints and correct/wrong states.",
+      "html": "<div class=\"ds-choices\"><button class=\"ds-choice\"><span class=\"ds-key\">1</span>the apple</button><button class=\"ds-choice ds-correct\"><span class=\"ds-key\">2</span>the train station</button><button class=\"ds-choice ds-wrong\"><span class=\"ds-key\">3</span>the bakery</button><button class=\"ds-choice\"><span class=\"ds-key\">4</span>the kitchen</button></div>",
+      "css": ".ds-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:640px}.ds-choice{display:flex;align-items:center;gap:10px;min-height:58px;padding:12px 14px;border:1.5px solid #e0dccf;border-radius:14px;box-shadow:0 2px 0 #e0dccf;background:var(--card,#fffdf7);color:var(--ink,#17261e);font:650 16px/1.4 Inter,ui-sans-serif,system-ui,sans-serif;text-align:left;cursor:pointer;transition:border-color .15s,transform .1s}.ds-choice:hover{border-color:var(--ink,#17261e)}.ds-choice:active{transform:scale(.98)}.ds-choice:focus-visible{outline:3px solid #8c6711;outline-offset:3px;}.ds-key{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:8px;background:#f0ecdf;color:#4d5850;font-size:12px;font-weight:700}.ds-choice.ds-correct{background:#ddebdd;border-color:#2d7147;box-shadow:0 2px 0 #2d7147}.ds-choice.ds-wrong{background:#fae0d5;border-color:#c9562a;box-shadow:0 2px 0 #c9562a}"
+    },
+    {
+      "name": "Typed Answer Input",
+      "kind": "input",
+      "refersTo": "input-typed",
+      "description": "Typed recall field beside its check button.",
+      "html": "<div class=\"ds-type-row\"><input class=\"ds-input\" placeholder=\"Type the German word\" aria-label=\"Answer\"><button class=\"ds-type-btn\">Check</button></div>",
+      "css": ".ds-type-row{display:flex;gap:10px;max-width:560px}.ds-input{flex:1;min-height:54px;padding:15px;border:1.5px solid #d9d5c8;border-radius:14px;background:#fff;color:var(--ink,#17261e);font:400 18px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;outline:none}.ds-input:focus{border-color:var(--ink,#17261e)}.ds-input:focus-visible{outline:3px solid #8c6711;outline-offset:3px;}.ds-type-btn{min-height:54px;padding:11px 18px;border:1px solid var(--ink,#17261e);border-radius:14px;background:var(--ink,#17261e);color:#fff;font:750 16px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}.ds-type-btn:hover{background:#24382c}.ds-type-btn:focus-visible{outline:3px solid #8c6711;outline-offset:3px;}"
+    },
+    {
+      "name": "Segmented Filter",
+      "kind": "chip",
+      "refersTo": "filter-segment",
+      "description": "Level and view filters in a soft trough.",
+      "html": "<div class=\"ds-filters\" role=\"group\" aria-label=\"Level\"><button class=\"ds-filter ds-active\">All</button><button class=\"ds-filter\">A1</button><button class=\"ds-filter\">A2</button></div>",
+      "css": ".ds-filters{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:#ece8dc}.ds-filter{min-height:40px;padding:8px 18px;border:0;border-radius:10px;background:transparent;color:#4d5850;font:650 16px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .15s}.ds-filter:hover{color:var(--ink,#17261e)}.ds-filter:focus-visible{outline:3px solid #8c6711;outline-offset:3px;}.ds-filter.ds-active{background:var(--card,#fffdf7);color:var(--ink,#17261e);box-shadow:0 1px 3px rgba(23,38,30,.12)}"
+    },
+    {
+      "name": "Lesson Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Topic card on layered paper: icon tile, title, meta and thin progress bar.",
+      "html": "<button class=\"ds-lesson\"><span class=\"ds-lesson-icon\">Aa</span><span class=\"ds-lesson-body\"><strong>Food and drink</strong><small>18 of 64 words learned</small><span class=\"ds-bar\"><span style=\"width:28%\"></span></span></span></button>",
+      "css": ".ds-lesson{display:grid;grid-template-columns:48px 1fr;gap:14px;align-items:center;width:100%;max-width:440px;padding:21px;border:1px solid var(--line,#e3dfd3);border-radius:18px;background:var(--card,#fffdf7);color:var(--ink,#17261e);text-align:left;font:16px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;box-shadow:0 10px 30px rgba(23,38,30,.07);cursor:pointer;transition:transform .18s,border-color .18s}.ds-lesson:hover{transform:translateY(-2px);border-color:#aeb7ae}.ds-lesson:active{transform:scale(.98)}.ds-lesson:focus-visible{outline:3px solid #8c6711;outline-offset:3px;}.ds-lesson-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:#ddebdd;color:#22553a;font:700 18px Fraunces,Georgia,serif}.ds-lesson-body strong{display:block;font-size:19px}.ds-lesson-body small{display:block;margin-top:3px;color:#5f6b63;font-size:14px}.ds-bar{display:block;height:5px;margin-top:10px;border-radius:99px;background:#ece8dc;overflow:hidden}.ds-bar span{display:block;height:100%;border-radius:99px;background:#2d7147}"
+    },
+    {
+      "name": "Grammar Meter",
+      "kind": "custom",
+      "description": "Signature correct/incorrect/unanswered track with the pass-target tick.",
+      "html": "<div class=\"ds-meter\"><div class=\"ds-track\"><span class=\"ds-seg\" style=\"width:45%;background:#2d7147;border-radius:99px 0 0 99px\"></span><span class=\"ds-seg\" style=\"width:10%;background:#e87548\"></span><span class=\"ds-seg\" style=\"width:45%;background:#ece8dc;border-radius:0 99px 99px 0\"></span><span class=\"ds-pass\" style=\"left:87.5%\">28 to pass</span></div></div>",
+      "css": ".ds-meter{max-width:520px;padding-top:30px;font-family:Inter,ui-sans-serif,system-ui,sans-serif}.ds-track{position:relative;display:flex;height:9px;border-radius:99px}.ds-seg{height:100%;transition:width .2s}.ds-pass{position:absolute;top:-24px;transform:translateX(-50%);font-size:11px;font-weight:750;color:#17261e;white-space:nowrap}.ds-pass::after{content:\"\";position:absolute;top:20px;left:50%;width:2px;height:17px;background:#17261e}@media (prefers-reduced-motion:reduce){.ds-seg{transition:none}}"
+    },
+    {
+      "name": "Phone Tab Bar",
+      "kind": "nav",
+      "description": "Frosted bottom navigation used below 760px.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Main navigation\"><button class=\"ds-tab ds-active\"><span class=\"ds-tab-icon\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg></span>Today</button><button class=\"ds-tab\"><span class=\"ds-tab-icon\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"/><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"/></svg></span>Words</button><button class=\"ds-tab\"><span class=\"ds-tab-icon\"><b class=\"ds-glyph\">§</b></span>Grammar</button><button class=\"ds-tab\"><span class=\"ds-tab-icon\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M22 7 13.5 15.5 8.5 10.5 2 17\"/><path d=\"M16 7h6v6\"/></svg></span>Progress</button></nav>",
+      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:420px;padding:6px;border-top:1px solid var(--line,#e3dfd3);background:rgba(255,253,247,.96);backdrop-filter:blur(12px)}.ds-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 0;border:0;background:transparent;color:#5f6b63;font:600 11px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}.ds-tab:hover{color:var(--ink,#17261e)}.ds-tab:focus-visible{outline:3px solid #8c6711;outline-offset:3px;}.ds-tab-icon{display:grid;place-items:center;width:52px;height:28px;border-radius:999px;transition:background-color .15s}.ds-tab.ds-active{color:var(--ink,#17261e);font-weight:750}.ds-tab.ds-active .ds-tab-icon{background:#ede6cf}.ds-glyph{font:20px/1 Fraunces,Georgia,serif}"
+    },
+    {
+      "name": "Streak Pill",
+      "kind": "chip",
+      "refersTo": "streak-pill",
+      "description": "Top-bar streak count with the rust flame.",
+      "html": "<div class=\"ds-streak\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/></svg><strong>12</strong><span>day streak</span></div>",
+      "css": ".ds-streak{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border:1px solid var(--line,#e3dfd3);border-radius:999px;background:var(--card,#fffdf7);color:var(--ink,#17261e);font:14px Inter,ui-sans-serif,system-ui,sans-serif}.ds-streak svg{color:#c9562a}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Word Workshop",
+    "overview": "Wortwerk is a workbench for German words. The bench is warm paper (`warm-paper`) and the tools are deep forest-green ink (`forest-ink`). Workshop sun (`workshop-sun`) lights whatever you are working on now: your level, the next round, the part of a sentence you just got right. Words are shaped by hand. You choose them, build them letter by letter, then type them. The interface behaves like good tools: sturdy enough to trust, precise enough to disappear while the German takes the stage. The rank ladder (Holz → Diamant) gives the workshop its material vocabulary, so names and surfaces can borrow from wood, stone, metal and gem without becoming decorative.\n\nThe mood is calm and precise. Fraunces, a soft-cornered serif, carries headings and the German itself, and Inter handles every instruction, count and control. Density is low on phones: one prompt, a few large answer targets and the next action in thumb reach. Colour stays sparse and functional. Green means growth and correct answers, rust means a wrong answer or a small section label, and sun marks progress and the next step.\n\nWortwerk must never look like a **clinical SaaS dashboard** (cold grey-blue cards, KPI tiles, percentage gauges) or a **dense textbook** (walls of small text, tables everywhere, no breathing room on a phone). Statistics stay plain counts on warm cards, and theory stays tucked into an expandable section until it's asked for.",
+    "keyCharacteristics": [
+      "Warm paper and cream cards with deep forest-green ink. There's no pure white page and no grey-blue anywhere.",
+      "Fraunces for the German and the headings, Inter for the interface.",
+      "One deep-green hero block per screen, lit by sun yellow.",
+      "Big rounded targets: 48–58px controls with 14px corners.",
+      "Layered paper: cards sit on the bench with soft, warm-tinted shadows.",
+      "Full light and dark themes, both built on the same green-and-sun structure."
+    ],
+    "rules": [
+      {
+        "name": "The Sun Marks Progress Rule",
+        "body": "Sun yellow appears only where progress or the next step lives: the level ring, the rank meter, today, the guided-practice button, a highlighted solution, the brand tile. It is never decoration and never a second button colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Article Colour Rule",
+        "body": "Gender colours support the visible article but never replace it. The text always says *der*, *die* or *das*, and colour only adds to it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Feedback Pair Rule",
+        "body": "Green means correct or earned progress, and rust means wrong. Neither colour is used for decoration or for article tints. Text in rust always uses `rust-text`, never `kiln-rust`.",
+        "section": "colors"
+      },
+      {
+        "name": "The German Gets the Serif Rule",
+        "body": "Fraunces is reserved for headings and for the German itself: German prompts, German answer choices (17px), match tiles, built words and sentences, solutions, feedback words, theory examples and table forms, and the round summary. English prompts, buttons, counts, labels and instructions stay in Inter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Plain Count Rule",
+        "body": "Numbers are set as plain words and digits (\"12 correct · 15 answered\"), in body or title weight. Large decorative numerals and percentage gauges are not used.",
+        "section": "typography"
+      },
+      {
+        "name": "The Thumb Zone Rule",
+        "body": "On phones, the next action sits at the bottom and full width. Answer feedback is a sheet fixed to the bottom of the screen, and the round-end actions stick to the bottom edge. Practice never shows the tab bar. The guided-practice button is the one exception: it closes the hero card near the top of Today.",
+        "section": "layout"
+      },
+      {
+        "name": "The No Sideways Scroll Rule",
+        "body": "Nothing may overflow at 320px. Long words wrap (`overflow-wrap: anywhere`), and wide theory tables scroll inside their own bordered box.",
+        "section": "layout"
+      },
+      {
+        "name": "The Ink-Tinted Shadow Rule",
+        "body": "Light-theme shadows are always forest ink (`rgba(23,38,30,…)`), never neutral black. In dark, shadows deepen, and lift comes mainly from the lighter card tone.",
+        "section": "elevation"
+      },
+      {
+        "name": "The One Hero Rule",
+        "body": "Each screen has at most one solid deep-green block: guided practice on Today, the rank card on Progress. It is the top layer on the page and carries the sun accent.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** set German prompts, solutions and built sentences in Fraunces, and everything else in Inter.",
+      "**Do** keep controls at least 48px tall (44px for icon toggles) with 14px corners.",
+      "**Do** give every card a 1px `pencil-line` border and an ink-tinted ambient shadow (`0 10px 30px rgba(23,38,30,.07)`).",
+      "**Do** keep one deep-green hero block per screen, lit by sun yellow.",
+      "**Do** define every new colour for both themes, using the `:root[data-theme=dark]` tokens and `:where([data-theme=dark])` overrides in `public/styles.css`.",
+      "**Do** keep the next action at the bottom of the screen, full width, on phones.",
+      "**Do** keep motion to small, quick state changes (100–200ms, scale 0.98 on press), and switch off animation that conveys data under `prefers-reduced-motion`."
+    ],
+    "donts": [
+      "**Don't** let the design drift toward a clinical SaaS dashboard: no cold grey-blue palettes, KPI tiles or percentage gauges. Today leads with what's due, and lifetime totals live only on Progress, as plain counts.",
+      "**Don't** let it become a dense textbook: no walls of small text, no tables outside theory, no cramped phone layouts. Theory stays collapsed until asked for.",
+      "**Don't** use sun yellow as decoration or as a second button colour.",
+      "**Don't** use green or rust at full strength for anything except correct and wrong feedback.",
+      "**Don't** let colour replace the written article or any other text.",
+      "**Don't** use neutral black or grey shadows in the light theme, or sharp corners anywhere.",
+      "**Don't** allow sideways page scroll at 320px."
+    ]
+  }
+}

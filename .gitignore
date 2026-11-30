@@ -51,3 +51,5 @@ graphify-out
 .idea
 .claude
 docs/local
+.github/agents
+.github/skills

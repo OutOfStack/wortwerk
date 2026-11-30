@@ -172,8 +172,8 @@ test('mixed rounds exclude marked-known words from accuracy and reject marking a
   app.evaluate('answer(session.current.answer);markWordKnown()');
   assert.equal(app.evaluate('state.knownWordIds.length'), 1);
   app.elements.get('#next').onclick();
-  assert.match(app.elements.get('#content').innerHTML, /1 of 1 correctly/);
-  assert.match(app.elements.get('#content').innerHTML, /100%/);
+  assert.match(app.elements.get('#content').innerHTML, /1 of 1 answers right · \+1 XP\./);
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /%/, 'round summaries use plain counts');
   assert.equal(app.evaluate('state.xp'), 1);
 });
 
@@ -286,7 +286,7 @@ test('typed answers earn 2 XP, chosen answers 1, and mistakes or double submissi
   app.evaluate("answer('kaese');answer('kaese')");
   assert.equal(app.evaluate('state.xp'), 2, 'typed vocabulary');
   app.evaluate('finishSession()');
-  assert.match(app.elements.get('#content').innerHTML, /<strong>\+2<\/strong><small>XP earned/);
+  assert.match(app.elements.get('#content').innerHTML, /1 of 1 answers right · \+2 XP\./);
   app.evaluate("session.locked=false;answer('Brot')");
   assert.equal(app.evaluate('state.xp'), 2);
   app.evaluate("session={type:'words',pool:[WORDS[2]],items:[WORDS[2]],index:0,roundCorrect:0,current:{kind:'letters',answer:'Käse',word:WORDS[2]}};answer('Käse')");
@@ -300,7 +300,7 @@ test('typed answers earn 2 XP, chosen answers 1, and mistakes or double submissi
   app.evaluate("session.locked=false;session.current={answer:'bin',kind:'type',prompt:'Ich ___ müde.'};answer('BIN')");
   assert.equal(app.evaluate('state.xp'), 7, 'typed grammar');
   app.evaluate('finishSession()');
-  assert.match(app.elements.get('#content').innerHTML, /<strong>\+3<\/strong><small>XP earned this set/);
+  assert.match(app.elements.get('#content').innerHTML, /right this set · \+3 XP\./);
   assert.equal(JSON.parse(app.storage.get('wortwerk-guest-progress')).xpVersion, 2);
 });
 
@@ -396,7 +396,7 @@ test('a grammar visit ends after a set of 10 and the next visit continues in pla
   }
   const html = app.elements.get('#content').innerHTML;
   assert.match(html, /Set complete\./);
-  assert.match(html, /<strong>9\/10<\/strong><small>correct this set/);
+  assert.match(html, /9 of 10 right this set · \+9 XP\./);
   assert.match(html, /9 correct · 10 answered · 80 in a round/);
   assert.match(html, /Pass with 70 correct in a full round/);
   assert.match(html, /Practise 1 mistake again/);
@@ -625,13 +625,13 @@ test('every grammar exercise shows its English meaning after the answer', async 
   assert.doesNotMatch(feedback, /translate\.google|data-translate/);
 });
 
-test('guided practice starts above stats with new A1 words and the exact advertised selection', async () => {
+test('Today leads with guided practice, no stat tiles, and the exact advertised selection', async () => {
   const app = boot(async () => response({ user: null }), empty());
   await settle();
   const html = app.elements.get('#content').innerHTML;
-  assert.ok(html.indexOf('id="guidedStart"') < html.indexOf('class="stats"'));
+  assert.match(html, /id="guidedStart"/);
+  assert.doesNotMatch(html, /class="stats"|answer accuracy|%/, 'lifetime totals live on Progress');
   assert.match(html, /10 new A1 words/);
-  assert.doesNotMatch(html, /0%<\/strong><small>answer accuracy/);
   app.elements.get('#guidedStart').onclick();
   assert.equal(app.evaluate('session.guided'), true);
   assert.equal(app.evaluate('session.items.length'), 10);
@@ -802,8 +802,7 @@ test('word order builds grammar sentences, accepts listed alternatives and leave
   app.elements.get('#next').onclick();
   app.evaluate('answer("falsch")');
   app.elements.get('#next').onclick();
-  assert.match(app.elements.get('#content').innerHTML, /1 of 2 correctly/);
-  assert.match(app.elements.get('#content').innerHTML, /sentences built/);
+  assert.match(app.elements.get('#content').innerHTML, /1 of 2 sentences right/);
   assert.equal(app.evaluate('JSON.stringify([state.grammarProgress,state.wordCorrectCounts])'), '[{},{}]');
   app.elements.get('#retryMistakes').onclick();
   assert.equal(app.evaluate('session.type+session.retry+session.items.length'), 'ordertrue1');
@@ -910,4 +909,73 @@ test('fully learned vocabulary and grammar still fit the progress size limit', a
     Object.assign(state,{xp:1000000000,answered:1000000000,correct:1000000000,streak:1000000000,streakFreezeDay:'2026-10-28'})`);
   const body = JSON.stringify({ userId: user.id, revision: 1000000000, progress: app.evaluate('state') });
   assert.ok(Buffer.byteLength(body) < 131_072, `${Buffer.byteLength(body)} bytes`);
+});
+
+test('a blank typed answer or empty build is ignored instead of graded wrong', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  const word = WORDS.find(entry => entry.de === 'der Käse');
+  app.evaluate(`state.wordCorrectCounts[${word.id}]=6;state.wordReviews={${word.id}:[dayNumber(),1]};startWordRound([WORDS[${word.id}]],WORDS,{guided:true})`);
+  assert.equal(app.evaluate('session.current.kind'), 'type', 'a learned word comes back as a typed check');
+  app.evaluate("answer('   ')");
+  assert.equal(app.evaluate('Boolean(session.locked)'), false);
+  assert.equal(app.evaluate('state.answered'), 0);
+  assert.equal(JSON.stringify(app.evaluate(`state.wordReviews[${word.id}]`)), JSON.stringify(app.evaluate('[dayNumber(),1]')), 'the check keeps its schedule');
+  app.evaluate("session.current={...session.current,kind:'letters'};answer('')");
+  assert.equal(app.evaluate('state.answered'), 0);
+});
+
+test('the grammar rule note stays hidden until the answer is given', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  app.evaluate("startRule('sein')");
+  assert.match(app.elements.get('#content').innerHTML, /class="mastery-note" id="ruleNote" hidden/);
+  app.evaluate('answer(session.current.answer)');
+  assert.equal(app.elements.get('#ruleNote').hidden, false);
+});
+
+test('round summaries list the words that moved and Progress only names a strongest rule with a real record', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  app.evaluate('startWordRound([WORDS[0]],WORDS);answer(session.current.answer)');
+  app.elements.get('#next').onclick();
+  const html = app.elements.get('#content').innerHTML;
+  assert.match(html, /What moved/);
+  assert.match(html, /0\/6 → 1\/6 correct/);
+  app.evaluate("startRule('sein');answer(session.current.answer);renderProgress()");
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /Strongest rule/, 'one answer is not a strength');
+  assert.match(app.elements.get('#content').innerHTML, /id="resetBtn"/);
+  app.evaluate("state.grammarProgress.sein={answers:Array(12).fill(true),attempts:12,passed:false};renderProgress()");
+  assert.match(app.elements.get('#content').innerHTML, /Strongest rule/);
+});
+
+test('long single German words step the prompt down a size and English prompts use the interface font', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  assert.match(app.evaluate("promptBox('die Sehenswürdigkeit','de')"), /class="prompt long-word"/);
+  assert.match(app.evaluate("promptBox('hospital')"), /class="prompt prompt-en"/);
+  assert.doesNotMatch(app.evaluate("promptBox('das Haus','de')"), /long|prompt-en/);
+});
+
+test('the typed answer field is described by the question it answers', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  const describedBy = (setup) => {
+    app.evaluate(setup);
+    const html = app.elements.get('#content').innerHTML;
+    const ids = html.match(/id="typed"[^>]*aria-describedby="([^"]+)"/)?.[1].split(' ') ?? [];
+    assert.ok(ids.includes('prompt'), setup);
+    assert.match(html, /\sid="prompt" class="prompt/, 'prompt is the visible question');
+    for (const id of ids) assert.match(html, new RegExp(`\\sid="${id}"`), `${id} resolves after ${setup}`);
+  };
+  describedBy("startRule('sein');renderRuleQuestion('type')");
+  describedBy("state.wordCorrectCounts={[WORDS[2].id]:WORD_TARGET};session={type:'words',pool:[WORDS[2]],items:[WORDS[2]],index:0,roundCorrect:0,moves:[]};renderWordQuestion()");
+});
+
+test('exiting a guided round returns to Today', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  app.elements.get('#guidedStart').onclick();
+  app.elements.get('#quit').onclick();
+  assert.equal(app.evaluate('currentView'), 'today');
 });
