@@ -22,27 +22,58 @@ let state=structuredClone(defaultState);
 let currentView='today', session=null;
 const $=s=>document.querySelector(s), content=$('#content');
 let account=null, ready=false, revision=0, dirty=false, saving=null, changeNumber=0, syncBlocked=false;
-const save=()=>{updateChrome();if(account){dirty=true;changeNumber++;void flushProgress()}else{try{localStorage.setItem('wortwerk-guest-progress',JSON.stringify(state))}catch{syncNotice('This browser cannot save guest progress. Sign in to save it.')}}};
+// Signed-in progress is also kept on this device, so the app opens offline and unsent answers survive closing it.
+// offlineEdits marks changes made without a connection: their save overwrites newer progress from another device (last write wins).
+const DEVICE_COPY='wortwerk-account-progress';
+let offlineEdits=false, offlineStart=false, deviceCopy=false;
+function keepDeviceCopy(){if(!account)return;try{localStorage.setItem(DEVICE_COPY,JSON.stringify({account,revision,dirty,state}));deviceCopy=true}catch{deviceCopy=false}}
+function readDeviceCopy(){try{return JSON.parse(localStorage.getItem(DEVICE_COPY)||'null')}catch{return null}}
+function dropDeviceCopy(){try{localStorage.removeItem(DEVICE_COPY)}catch{/* Nothing to remove. */}}
+const OFFLINE='You’re offline. Progress is saved on this device and syncs when you reconnect.';
+const save=()=>{updateChrome();if(account){dirty=true;changeNumber++;keepDeviceCopy();void flushProgress()}else{try{localStorage.setItem('wortwerk-guest-progress',JSON.stringify(state))}catch{syncNotice('This browser cannot save guest progress. Sign in to save it.')}}};
 function syncNotice(message,retry=false){const box=$('#syncStatus');box.textContent=message;if(retry){const b=document.createElement('button');b.textContent='Retry';b.onclick=()=>void flushProgress();box.append(b)}}
 function flushProgress(){
   if(saving)return saving;
   if(!account||!ready||!dirty||syncBlocked)return Promise.resolve(!dirty);
   saving=(async()=>{
+    let overwritten=false;
     while(dirty){
       const version=changeNumber;
       const payload={userId:account.id,revision,progress:structuredClone(state)};
       try{
-        const response=await fetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),keepalive:true});
+        const response=await fetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),keepalive:true}).catch(()=>null);
+        if(!response){offlineEdits=true;if(deviceCopy){syncNotice(OFFLINE,true);return false}throw new Error('Connection lost.')}
         const result=await response.json();
+        if(response.status===409&&offlineEdits&&!overwritten&&await adoptNewerRevision()){overwritten=true;continue}
         if(!response.ok){if(response.status===401||response.status===409)syncBlocked=true;throw new Error(result.error||'Could not save progress.')}
         revision=result.revision;
-        if(version===changeNumber)dirty=false;
+        if(version===changeNumber){dirty=false;offlineEdits=false}
+        keepDeviceCopy();
         syncNotice('');
-      }catch(error){syncNotice((error.message||'Connection lost.')+' Your unsaved progress remains in this tab.',!syncBlocked);return false}
+      }catch(error){syncNotice((error.message||'Connection lost.')+' Your unsaved progress remains '+(deviceCopy?'on this device.':'in this tab.'),!syncBlocked);return false}
     }
     return true;
   })().finally(()=>{saving=null});
   return saving;
+}
+// A revision conflict means another device saved meanwhile; take its revision so this save replaces it.
+// Same revision means the 409 was something else (an app update or account change), which still blocks.
+async function adoptNewerRevision(){
+  try{const response=await fetch('/api/progress',{cache:'no-store'});const data=await response.json();if(!response.ok||data.userId!==account.id||data.revision===revision)return false;revision=data.revision;return true}
+  catch{return false}
+}
+// Coming back online: send offline answers, or pick up progress other devices saved while this one was offline.
+async function reconnect(){
+  if(!account||!ready)return;
+  if(dirty||!offlineStart)return void flushProgress();
+  try{
+    const response=await fetch('/api/progress',{cache:'no-store'});const data=await response.json();
+    if(!response.ok||data.userId!==account.id||dirty)return;
+    offlineStart=false;syncNotice('');
+    if(data.revision===revision)return;
+    state=data.progress?upgradeProgress(data.progress):structuredClone(defaultState);revision=data.revision;scheduleLearnedWords();keepDeviceCopy();updateChrome();
+    if(!session)go(currentView);
+  }catch{/* Still offline; the next online event retries. */}
 }
 function shuffle(values){
  const result=[...values];
@@ -622,20 +653,32 @@ function practiceKeys(event){
  if(event.key.length===1){const tile=[...document.querySelectorAll('.letter')].find(b=>!b.disabled&&b.dataset.letter.toLowerCase()===event.key.toLowerCase());if(tile){event.preventDefault();tile.click()}}
 }
 async function loadAccount(){
+  const copy=readDeviceCopy(),fromCopy=()=>({...structuredClone(defaultState),...upgradeProgress(copy.state)});
   try{
-    const response=await fetch('/api/auth/me',{cache:'no-store'});
-    if(!response.ok)throw new Error('Cannot load your account.');
-    account=(await response.json()).user;
-    if(account){
+    const response=await fetch('/api/auth/me',{cache:'no-store'}).catch(()=>null);
+    if(!response&&!copy?.account)throw new Error('You’re offline. Connect once while signed in to use the app offline.');
+    if(response&&!response.ok)throw new Error('Cannot load your account.');
+    // Offline launch: continue from this device's copy of the last signed-in progress.
+    if(!response){account=copy.account;state=fromCopy();revision=copy.revision;dirty=copy.dirty;offlineEdits=true;offlineStart=true;deviceCopy=true}
+    else account=(await response.json()).user;
+    if(account&&response){
       const response=await fetch('/api/progress',{cache:'no-store'});
       if(!response.ok)throw new Error('Cannot load your saved progress.');
       const data=await response.json();
       if(data.userId!==account.id)throw new Error('The signed-in account changed. Reload this page.');
-      state=data.progress?upgradeProgress(data.progress):structuredClone(defaultState);revision=data.revision;
+      // Answers this device could not send last time replace the saved progress (last write wins).
+      const unsent=copy?.dirty&&copy.account?.id===account.id;
+      state=unsent?fromCopy():data.progress?upgradeProgress(data.progress):structuredClone(defaultState);revision=data.revision;
+      if(unsent){dirty=true;offlineEdits=true}
+      keepDeviceCopy();
+    }
+    if(account){
       const name=document.createElement('span');name.textContent=account.email;
       const button=document.createElement('button');button.className='sound-toggle';button.textContent='Sign out';button.onclick=signOut;
       $('#account').replaceChildren(name,button);
     }else{
+      // Signed out elsewhere: forget the account copy unless it still holds answers to send after signing in.
+      if(copy&&!copy.dirty)dropDeviceCopy();
       try{
         const stored=JSON.parse(localStorage.getItem('wortwerk-guest-progress')||'null');
         state=stored?{...structuredClone(defaultState),...upgradeProgress(stored)}:structuredClone(defaultState);
@@ -645,13 +688,14 @@ async function loadAccount(){
       $('#account').innerHTML='<a class="sound-toggle" href="/sign-in">Sign in<span class="account-register">&nbsp;/ Register</span></a>';
     }
     scheduleLearnedWords();
-    ready=true;syncNotice('');updateChrome();go(currentView);
+    ready=true;syncNotice(offlineStart?OFFLINE:'');updateChrome();go(currentView);
+    if(dirty)void flushProgress();
   }catch(error){content.innerHTML='<section class="page"><h2>Unable to load your progress</h2><p>Please try again before starting a practice round.</p><button id="retryLoad" class="primary">Retry</button></section>';$('#retryLoad').onclick=loadAccount;syncNotice(error.message)}
 }
 async function signOut(){
   if(!await flushProgress()){syncNotice('Progress has not been saved yet. Resolve the sync error before signing out.',!syncBlocked);return}
   ready=false;
-  try{const response=await fetch('/api/auth/logout',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});if(!response.ok)throw new Error('Sign out failed. Please retry.');state=structuredClone(defaultState);account=null;location.assign('/')}
+  try{const response=await fetch('/api/auth/logout',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});if(!response.ok)throw new Error('Sign out failed. Please retry.');dropDeviceCopy();state=structuredClone(defaultState);account=null;location.assign('/')}
   catch(error){ready=true;syncNotice(error.message)}
 }
 function registerLearningTool(){const context=document.modelContext;if(!context?.registerTool)return;Promise.resolve(context.registerTool({name:'start_german_practice',title:'Start German practice',description:'Open a vocabulary round or a specific A1–A2 grammar rule in Wortwerk.',inputSchema:{type:'object',properties:{kind:{type:'string',enum:['words','grammar']},ruleId:{type:'string'}},required:['kind'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){if(!ready)throw new Error('Wait until your account and progress have loaded.');if(!input||!['words','grammar'].includes(input.kind))throw new Error('kind must be words or grammar');if(input.kind==='words'){startWords();return{started:'words',questions:WORD_ROUND}}const rule=RULES.find(r=>r.id===input.ruleId);if(!rule)throw new Error('Provide a valid ruleId: '+RULES.map(r=>r.id).join(', '));startRule(rule.id);return{started:'grammar',ruleId:rule.id,title:rule.title,questions:rule.qs.length}}})).catch(()=>{});}
@@ -661,6 +705,10 @@ window.addEventListener('keydown',practiceKeys);
 window.addEventListener('click',event=>{const button=event.target?.closest?.('[data-speak]');if(button){event.preventDefault();speak(button.dataset.speak)}const link=event.target?.closest?.('[data-view-link]');if(link){event.preventDefault();go(link.dataset.viewLink)}});
 $('#soundBtn').onclick=()=>{state.sound=!state.sound;save();if(state.sound)speak('Ton an')};
 if(speech){loadVoices();speech.addEventListener?.('voiceschanged',loadVoices)}
-window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=''}});
-window.addEventListener('online',()=>void flushProgress());
+window.addEventListener('beforeunload',event=>{if(dirty&&!deviceCopy){event.preventDefault();event.returnValue=''}});
+window.addEventListener('online',()=>void reconnect());
+// The service worker keeps an offline copy of the app; see sw.js. On the first visit this page loaded
+// before the worker existed, so it hands over the files it already fetched to be kept as well.
+const worker=window.navigator?.serviceWorker;
+if(worker){worker.register('/sw.js').catch(()=>{});if(!worker.controller)worker.ready.then(registration=>registration.active?.postMessage(['/',...performance.getEntriesByType('resource').map(entry=>entry.name)]))}
 loadAccount().then(registerLearningTool);

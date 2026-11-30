@@ -209,15 +209,15 @@ test('vocabulary feedback always shows the full German word and translation', as
     }
   }
 });
-function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {}) {
+function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {}, stored = {}) {
   const elements = new Map();
   const element = () => ({ textContent: '', innerHTML: '', classList: { add() {}, remove() {}, toggle() {} }, style: { setProperty() {} }, setAttribute() {}, replaceChildren() {}, append() {} });
-  const storage = new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)]]);
+  const storage = new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)], ...Object.entries(stored)]);
   const context = vm.createContext({
     structuredClone, setTimeout, clearTimeout, fetch,
     ...levels, ...grammar, RULES, THEORY, GRAMMAR_EN, topicIcon, VOCABULARY_VERSION,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
-    localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
+    localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     window: { addEventListener() {}, ...windowExtras }, location: { assign() {} },
   });
   vm.runInContext(`const WORDS=${JSON.stringify(WORDS)};\n${source}`, context);
@@ -277,6 +277,89 @@ test('an account-switch conflict preserves unsaved work and stops further writes
   assert.match(app.elements.get('#syncStatus').textContent, /unsaved progress remains/);
   await app.evaluate('flushProgress()');
   assert.equal(posts, 1);
+});
+
+const deviceCopy = (progress, extra = {}) => ({ 'wortwerk-account-progress': JSON.stringify({ account: user, revision: 3, dirty: false, state: progress, ...extra }) });
+const offline = () => Promise.reject(new TypeError('Failed to fetch'));
+
+test('signed-in progress opens offline from the device copy and keeps unsent answers on the device', async () => {
+  const app = boot(offline, undefined, {}, deviceCopy({ ...empty(), xp: 40 }));
+  await settle();
+  assert.equal(app.evaluate('ready'), true);
+  assert.equal(app.evaluate('account.id'), user.id);
+  assert.equal(app.evaluate('state.xp'), 40);
+  assert.match(app.elements.get('#syncStatus').textContent, /offline/);
+  app.evaluate('state.xp=50;save()');
+  await app.evaluate('flushProgress()');
+  const copy = JSON.parse(app.storage.get('wortwerk-account-progress'));
+  assert.equal(copy.dirty, true);
+  assert.equal(copy.state.xp, 50);
+  assert.equal(app.evaluate('syncBlocked'), false);
+  assert.match(app.elements.get('#syncStatus').textContent, /saved on this device/);
+});
+
+test('an offline launch without a device copy explains instead of loading guest progress', async () => {
+  const app = boot(offline);
+  await settle();
+  assert.equal(app.evaluate('ready'), false);
+  assert.match(app.elements.get('#syncStatus').textContent, /offline/);
+});
+
+test('unsent answers from the device copy replace newer saved progress on the next online launch', async () => {
+  const posts = [];
+  const app = boot(async (path, init) => {
+    if (init?.method === 'POST') { posts.push(JSON.parse(init.body)); return response({ saved: true, revision: 8 }); }
+    return response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: { ...empty(), xp: 900 }, revision: 7 });
+  }, undefined, {}, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }));
+  await settle();
+  await app.evaluate('flushProgress()');
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].revision, 7);
+  assert.equal(posts[0].progress.xp, 60);
+  assert.equal(JSON.parse(app.storage.get('wortwerk-account-progress')).dirty, false);
+});
+
+test('offline answers overwrite another device after reconnecting, but live conflicts still block', async () => {
+  const posts = [];
+  let online = false;
+  const app = boot(async (path, init) => {
+    if (!online) throw new TypeError('Failed to fetch');
+    if (init?.method !== 'POST') return response({ userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 });
+    posts.push(JSON.parse(init.body));
+    return posts.length === 1 ? response({ error: 'Progress changed in another tab or device.' }, 409) : response({ saved: true, revision: 10 });
+  }, undefined, {}, deviceCopy({ ...empty(), xp: 40 }));
+  await settle();
+  app.evaluate('state.xp=45;save()');
+  await app.evaluate('flushProgress()');
+  online = true;
+  await app.evaluate('reconnect()');
+  await app.evaluate('flushProgress()');
+  assert.deepEqual(posts.map(post => post.revision), [3, 9]);
+  assert.equal(posts[1].progress.xp, 45);
+  assert.equal(app.evaluate('dirty'), false);
+  assert.equal(app.evaluate('revision'), 10);
+});
+
+test('reconnecting without offline answers picks up progress saved on another device', async () => {
+  let online = false;
+  const app = boot(async () => {
+    if (!online) throw new TypeError('Failed to fetch');
+    return response({ userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 });
+  }, undefined, {}, deviceCopy({ ...empty(), xp: 40 }));
+  await settle();
+  online = true;
+  await app.evaluate('reconnect()');
+  assert.equal(app.evaluate('state.xp'), 900);
+  assert.equal(app.evaluate('revision'), 9);
+  assert.equal(app.elements.get('#syncStatus').textContent, '');
+});
+
+test('signing out forgets the device copy of account progress', async () => {
+  const app = boot(async (path, init) => init?.method === 'POST' ? response({}) : response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: empty(), revision: 1 }));
+  await settle();
+  assert.ok(app.storage.has('wortwerk-account-progress'));
+  await app.evaluate('signOut()');
+  assert.equal(app.storage.has('wortwerk-account-progress'), false);
 });
 
 test('typed answers earn 2 XP, chosen answers 1, and mistakes or double submissions earn nothing', async () => {
