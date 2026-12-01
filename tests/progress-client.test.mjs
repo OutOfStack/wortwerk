@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WORDS, VOCABULARY_VERSION } from '../public/vocabulary.js';
 import * as levels from '../public/levels.js';
@@ -209,15 +210,21 @@ test('vocabulary feedback always shows the full German word and translation', as
     }
   }
 });
-function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {}, stored = {}) {
+function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {}, stored = {}, options = {}) {
   const elements = new Map();
-  const element = () => ({ textContent: '', innerHTML: '', classList: { add() {}, remove() {}, toggle() {} }, style: { setProperty() {} }, setAttribute() {}, replaceChildren() {}, append() {} });
-  const storage = new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)], ...Object.entries(stored)]);
+  const element = () => ({
+    children: [], label: '', innerHTML: '', classList: { add() {}, remove() {}, toggle() {} },
+    style: { setProperty() {} }, setAttribute() {}, replaceChildren() {}, prepend() {},
+    get textContent() { return this.label; },
+    set textContent(value) { this.label = value; this.children = []; },
+    append(child) { this.children.push(child); },
+  });
+  const storage = options.storage ?? new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)], ...Object.entries(stored)]);
   const context = vm.createContext({
-    structuredClone, setTimeout, clearTimeout, fetch,
+    structuredClone, setTimeout, clearTimeout, fetch, crypto: { randomUUID }, confirm: options.confirm,
     ...levels, ...grammar, RULES, THEORY, GRAMMAR_EN, topicIcon, VOCABULARY_VERSION,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
-    localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
+    localStorage: { get length() { return storage.size; }, key: i => [...storage.keys()][i], getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     window: { addEventListener() {}, ...windowExtras }, location: { assign() {} },
   });
   vm.runInContext(`const WORDS=${JSON.stringify(WORDS)};\n${source}`, context);
@@ -275,11 +282,13 @@ test('an account-switch conflict preserves unsaved work and stops further writes
   assert.equal(app.evaluate('syncBlocked'), true);
   assert.equal(app.evaluate('state.xp'), 10);
   assert.match(app.elements.get('#syncStatus').textContent, /unsaved progress remains/);
+  assert.equal(app.elements.get('#syncStatus').children.length, 0);
   await app.evaluate('flushProgress()');
   assert.equal(posts, 1);
 });
 
 const deviceCopy = (progress, extra = {}) => ({ 'wortwerk-account-progress': JSON.stringify({ account: user, revision: 3, dirty: false, state: progress, ...extra }) });
+const drafts = app => [...app.storage.entries()].filter(([key]) => key.startsWith('wortwerk-account-draft:')).map(([,value]) => JSON.parse(value));
 const offline = () => Promise.reject(new TypeError('Failed to fetch'));
 
 test('signed-in progress opens offline from the device copy and keeps unsent answers on the device', async () => {
@@ -291,11 +300,11 @@ test('signed-in progress opens offline from the device copy and keeps unsent ans
   assert.match(app.elements.get('#syncStatus').textContent, /offline/);
   app.evaluate('state.xp=50;save()');
   await app.evaluate('flushProgress()');
-  const copy = JSON.parse(app.storage.get('wortwerk-account-progress'));
+  const [copy] = drafts(app);
   assert.equal(copy.dirty, true);
   assert.equal(copy.state.xp, 50);
   assert.equal(app.evaluate('syncBlocked'), false);
-  assert.match(app.elements.get('#syncStatus').textContent, /saved on this device/);
+  assert.match(app.elements.get('#syncStatus').textContent, /on this device/);
 });
 
 test('an offline launch without a device copy explains instead of loading guest progress', async () => {
@@ -305,39 +314,138 @@ test('an offline launch without a device copy explains instead of loading guest 
   assert.match(app.elements.get('#syncStatus').textContent, /offline/);
 });
 
-test('unsent answers from the device copy replace newer saved progress on the next online launch', async () => {
+test('a stale legacy draft is not uploaded after reload; choosing the account copy makes no write', async () => {
   const posts = [];
+  let accepts = false, failLoad = false;
   const app = boot(async (path, init) => {
     if (init?.method === 'POST') { posts.push(JSON.parse(init.body)); return response({ saved: true, revision: 8 }); }
-    return response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: { ...empty(), xp: 900 }, revision: 7 });
-  }, undefined, {}, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }));
+    if (path === '/api/auth/me') return response({ user });
+    return failLoad ? response({}, 503) : response({ userId: user.id, progress: { ...empty(), xp: 900 }, revision: 7 });
+  }, undefined, {}, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }), { confirm: () => accepts });
   await settle();
-  await app.evaluate('flushProgress()');
-  assert.equal(posts.length, 1);
-  assert.equal(posts[0].revision, 7);
-  assert.equal(posts[0].progress.xp, 60);
-  assert.equal(JSON.parse(app.storage.get('wortwerk-account-progress')).dirty, false);
+  assert.equal(app.evaluate('state.xp'), 60);
+  assert.equal(app.evaluate('revision'), 3);
+  assert.equal(app.evaluate('syncBlocked'), true);
+  assert.match(app.elements.get('#syncStatus').textContent, /not overwritten/);
+  const accountButton = () => app.elements.get('#syncStatus').children.find(button => button.textContent === 'Use account progress');
+  assert.deepEqual(app.elements.get('#syncStatus').children.map(button => button.textContent), ['Download local copy', 'Use account progress']);
+  await accountButton().onclick();
+  assert.equal(app.evaluate('state.xp'), 60, 'cancelling does not clear local work');
+  accepts = true;
+  failLoad = true;
+  await accountButton().onclick();
+  assert.equal(app.evaluate('state.xp'), 60, 'a failed download of account progress does not clear local work');
+  assert.equal(JSON.parse(app.storage.get('wortwerk-account-progress')).dirty, true);
+  failLoad = false;
+  await accountButton().onclick();
+  assert.equal(app.evaluate('state.xp'), 900);
+  assert.equal(app.evaluate('revision'), 7);
+  assert.equal(app.evaluate('dirty'), false);
+  assert.equal(app.storage.has('wortwerk-account-progress'), false);
+  assert.equal(posts.length, 0);
 });
 
-test('offline answers overwrite another device after reconnecting, but live conflicts still block', async () => {
+test('a live 409 retains both snapshots, even after reloading the losing tab', async () => {
+  const posts = [];
+  let saved = { userId: user.id, progress: { ...empty(), xp: 40 }, revision: 3 };
+  const fetch = async (path, init) => {
+    if (path === '/api/auth/me') return response({ user });
+    if (init?.method !== 'POST') return response(saved);
+    const post = JSON.parse(init.body);
+    posts.push(post);
+    return response({ error: 'Progress changed in another tab or device.' }, 409);
+  };
+  const first = boot(fetch);
+  await settle();
+  saved = { ...saved, revision: 9, progress: { ...empty(), xp: 900 } };
+  first.evaluate('state.xp=45;save()');
+  await first.evaluate('flushProgress()');
+  assert.match(first.elements.get('#syncStatus').textContent, /not overwritten/);
+  assert.equal(drafts(first)[0].revision, 3);
+  assert.equal(drafts(first)[0].state.xp, 45);
+  const reloaded = boot(fetch, undefined, {}, {}, { storage: first.storage });
+  await settle();
+  assert.equal(reloaded.evaluate('state.xp'), 45);
+  assert.equal(reloaded.evaluate('revision'), 3);
+  assert.equal(reloaded.evaluate('dirty'), true);
+  assert.deepEqual(posts.map(post => post.revision), [3]);
+  assert.equal(saved.progress.xp, 900);
+});
+
+test('offline answers do not overwrite newer progress after reconnecting', async () => {
   const posts = [];
   let online = false;
   const app = boot(async (path, init) => {
     if (!online) throw new TypeError('Failed to fetch');
     if (init?.method !== 'POST') return response({ userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 });
     posts.push(JSON.parse(init.body));
-    return posts.length === 1 ? response({ error: 'Progress changed in another tab or device.' }, 409) : response({ saved: true, revision: 10 });
+    return response({ error: 'Progress changed in another tab or device.' }, 409);
   }, undefined, {}, deviceCopy({ ...empty(), xp: 40 }));
   await settle();
   app.evaluate('state.xp=45;save()');
   await app.evaluate('flushProgress()');
   online = true;
   await app.evaluate('reconnect()');
+  assert.deepEqual(posts.map(post => post.revision), [3]);
+  assert.equal(app.evaluate('dirty'), true);
+  assert.equal(app.evaluate('revision'), 3);
+  assert.equal(drafts(app)[0].state.xp, 45);
+  assert.equal(JSON.parse(app.storage.get('wortwerk-account-cache')).state.xp, 900);
+  assert.match(app.elements.get('#syncStatus').textContent, /not overwritten/);
+});
+
+test('unsent answers reopen and sync normally when the account revision has not changed', async () => {
+  const offlineTab = boot(offline, undefined, {}, deviceCopy({ ...empty(), xp: 40 }));
+  await settle();
+  offlineTab.evaluate('state.xp=50;save()');
+  await offlineTab.evaluate('flushProgress()');
+  const posts = [];
+  const reopened = boot(async (path, init) => {
+    if (init?.method === 'POST') { posts.push(JSON.parse(init.body)); return response({ saved: true, revision: 4 }); }
+    return response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: { ...empty(), xp: 40 }, revision: 3 });
+  }, undefined, {}, {}, { storage: offlineTab.storage });
+  await settle();
+  assert.deepEqual(posts.map(post => [post.revision, post.progress.xp]), [[3, 50]]);
+  assert.equal(reopened.evaluate('dirty'), false);
+  assert.equal(drafts(reopened).length, 0);
+});
+
+test('saving from another tab does not erase the first tab’s pending work', async () => {
+  let saved = { userId: user.id, progress: empty(), revision: 3 };
+  const fetch = async (path, init) => {
+    if (path === '/api/auth/me') return response({ user });
+    if (init?.method !== 'POST') return response(saved);
+    const post = JSON.parse(init.body);
+    if (post.progress.xp === 45) return offline();
+    saved = { ...saved, progress: post.progress, revision: 4 };
+    return response({ saved: true, revision: 4 });
+  };
+  const left = boot(fetch);
+  const right = boot(fetch, undefined, {}, {}, { storage: left.storage });
+  await settle();
+  left.evaluate('state.xp=45;save()');
+  await left.evaluate('flushProgress()');
+  right.evaluate('state.xp=50;save()');
+  await right.evaluate('flushProgress()');
+  assert.equal(saved.progress.xp, 50);
+  assert.deepEqual(drafts(left).map(copy => [copy.revision, copy.state.xp]), [[3, 45]]);
+});
+
+test('a failed account write never imports a draft belonging to another account', async () => {
+  const posts = [];
+  const other = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', email: 'bob@example.test' };
+  const app = boot(async (path, init) => {
+    if (init?.method === 'POST') { posts.push(JSON.parse(init.body)); return response({ error: 'Cannot save.' }, 503); }
+    return response(path === '/api/auth/me' ? { user: other } : { userId: other.id, progress: { ...empty(), xp: 90 }, revision: 3 });
+  }, undefined, {}, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }));
+  await settle();
+  assert.equal(app.evaluate('state.xp'), 90);
+  assert.equal(posts.length, 0);
+  app.evaluate('state.xp=91;save()');
   await app.evaluate('flushProgress()');
-  assert.deepEqual(posts.map(post => post.revision), [3, 9]);
-  assert.equal(posts[1].progress.xp, 45);
-  assert.equal(app.evaluate('dirty'), false);
-  assert.equal(app.evaluate('revision'), 10);
+  assert.equal(posts[0].userId, other.id);
+  assert.equal(JSON.parse(app.storage.get('wortwerk-account-progress')).state.xp, 60);
+  assert.equal(drafts(app)[0].state.xp, 91);
 });
 
 test('reconnecting without offline answers picks up progress saved on another device', async () => {
@@ -357,9 +465,9 @@ test('reconnecting without offline answers picks up progress saved on another de
 test('signing out forgets the device copy of account progress', async () => {
   const app = boot(async (path, init) => init?.method === 'POST' ? response({}) : response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: empty(), revision: 1 }));
   await settle();
-  assert.ok(app.storage.has('wortwerk-account-progress'));
+  assert.ok(app.storage.has('wortwerk-account-cache'));
   await app.evaluate('signOut()');
-  assert.equal(app.storage.has('wortwerk-account-progress'), false);
+  assert.equal(app.storage.has('wortwerk-account-cache'), false);
 });
 
 test('typed answers earn 2 XP, chosen answers 1, and mistakes or double submissions earn nothing', async () => {
