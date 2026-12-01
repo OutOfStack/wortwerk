@@ -221,7 +221,7 @@ function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {},
   });
   const storage = options.storage ?? new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)], ...Object.entries(stored)]);
   const context = vm.createContext({
-    structuredClone, setTimeout, clearTimeout, fetch, crypto: { randomUUID }, confirm: options.confirm,
+    structuredClone, setTimeout, clearTimeout, fetch, crypto: 'crypto' in options ? options.crypto : { randomUUID }, confirm: options.confirm,
     ...levels, ...grammar, RULES, THEORY, GRAMMAR_EN, topicIcon, VOCABULARY_VERSION,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
     localStorage: { get length() { return storage.size; }, key: i => [...storage.keys()][i], getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
@@ -328,7 +328,7 @@ test('a stale legacy draft is not uploaded after reload; choosing the account co
   assert.equal(app.evaluate('syncBlocked'), true);
   assert.match(app.elements.get('#syncStatus').textContent, /not overwritten/);
   const accountButton = () => app.elements.get('#syncStatus').children.find(button => button.textContent === 'Use account progress');
-  assert.deepEqual(app.elements.get('#syncStatus').children.map(button => button.textContent), ['Download local copy', 'Use account progress']);
+  assert.deepEqual(app.elements.get('#syncStatus').children.map(button => button.textContent), ['Download local copy', 'Use account progress', 'Keep this device’s progress']);
   await accountButton().onclick();
   assert.equal(app.evaluate('state.xp'), 60, 'cancelling does not clear local work');
   accepts = true;
@@ -446,6 +446,298 @@ test('a failed account write never imports a draft belonging to another account'
   assert.equal(posts[0].userId, other.id);
   assert.equal(JSON.parse(app.storage.get('wortwerk-account-progress')).state.xp, 60);
   assert.equal(drafts(app)[0].state.xp, 91);
+});
+
+// Web Locks stand-in shared by simulated tabs: a lock stays held until the test releases it.
+const lockManager = (beforeGrant = () => {}) => {
+  const held = new Set();
+  return { held, request(name, options, callback) {
+    if (held.has(name)) return Promise.resolve(options.ifAvailable ? callback(null) : new Promise(() => {}));
+    beforeGrant(name); held.add(name); callback({ name }); return new Promise(() => {});
+  } };
+};
+const conflictButton = (app, label) => app.elements.get('#syncStatus').children.find(button => button.textContent === label);
+
+test('a save that lands after the tab closed is not reported as a conflict on the next launch', async () => {
+  for (const extra of [false, true]) {
+    let saved = { userId: user.id, progress: empty(), revision: 3 };
+    const posts = [];
+    const fetch = async (path, init) => {
+      if (path === '/api/auth/me') return response({ user });
+      if (init?.method !== 'POST') return response(saved);
+      const post = JSON.parse(init.body);
+      posts.push(post);
+      if (post.revision !== saved.revision) return response({ error: 'Progress changed in another tab or device.' }, 409);
+      saved = { ...saved, progress: post.progress, revision: saved.revision + 1 };
+      // The first save reaches the server, but the tab closes before the response arrives.
+      return posts.length === 1 ? new Promise(() => {}) : response({ saved: true, revision: saved.revision });
+    };
+    const closed = boot(fetch);
+    await settle();
+    closed.evaluate('state.xp=45;save()');
+    if (extra) closed.evaluate('state.xp=46;save()');
+    await settle();
+    const reopened = boot(fetch, undefined, {}, {}, { storage: closed.storage });
+    await settle();
+    await reopened.evaluate('flushProgress()');
+    assert.equal(reopened.evaluate('conflict'), false);
+    assert.equal(reopened.evaluate('dirty'), false);
+    assert.equal(saved.progress.xp, extra ? 46 : 45, 'answers given during the lost response are still sent');
+    assert.equal(drafts(reopened).length, 0);
+    assert.equal(posts.length, extra ? 2 : 1, 'progress the account already has is not sent again');
+    assert.equal(saved.revision, extra ? 5 : 4);
+  }
+});
+
+test('a save whose response was lost is recognised when the retry is refused', async () => {
+  let saved = { userId: user.id, progress: empty(), revision: 3 };
+  let drop = true;
+  const fetch = async (path, init) => {
+    if (path === '/api/auth/me') return response({ user });
+    if (init?.method !== 'POST') return response(saved);
+    const post = JSON.parse(init.body);
+    if (post.revision !== saved.revision) return response({ error: 'Progress changed in another tab or device.' }, 409);
+    saved = { ...saved, progress: post.progress, revision: saved.revision + 1 };
+    if (drop) { drop = false; throw new TypeError('Failed to fetch'); }
+    return response({ saved: true, revision: saved.revision });
+  };
+  const app = boot(fetch);
+  await settle();
+  app.evaluate('state.xp=45;save()');
+  await app.evaluate('flushProgress()');
+  app.evaluate('state.xp=46;save()');
+  await app.evaluate('flushProgress()');
+  assert.equal(app.evaluate('conflict'), false);
+  assert.equal(app.evaluate('dirty'), false);
+  assert.equal(saved.revision, 5);
+  assert.equal(saved.progress.xp, 46);
+});
+
+test('a new tab leaves a draft alone while the tab that owns it is still open', async () => {
+  const locks = lockManager();
+  const saved = { userId: user.id, progress: empty(), revision: 3 };
+  const posts = [];
+  const fetch = async (path, init) => {
+    if (path === '/api/auth/me') return response({ user });
+    if (init?.method === 'POST') { posts.push(JSON.parse(init.body)); throw new TypeError('Failed to fetch'); }
+    return response(saved);
+  };
+  const owner = boot(fetch, undefined, { navigator: { locks } });
+  await settle();
+  owner.evaluate('state.xp=45;save()');
+  await owner.evaluate('flushProgress()');
+  const second = boot(fetch, undefined, { navigator: { locks } }, {}, { storage: owner.storage });
+  await settle();
+  assert.equal(second.evaluate('state.xp'), 0);
+  assert.equal(second.evaluate('dirty'), false);
+  // Once the owner closes, its lock is gone and the next tab takes over the unsent work.
+  locks.held.delete(owner.evaluate('localDraftKey'));
+  const third = boot(fetch, undefined, { navigator: { locks } }, {}, { storage: owner.storage });
+  await settle();
+  assert.equal(third.evaluate('state.xp'), 45);
+  assert.equal(third.evaluate('dirty'), true);
+});
+
+test('keeping this device’s progress replaces the newer account copy', async () => {
+  let saved = { userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 };
+  const posts = [];
+  const app = boot(async (path, init) => {
+    if (path === '/api/auth/me') return response({ user });
+    if (init?.method !== 'POST') return response(saved);
+    const post = JSON.parse(init.body);
+    posts.push(post);
+    if (post.revision !== saved.revision) return response({ error: 'Progress changed in another tab or device.' }, 409);
+    saved = { ...saved, progress: post.progress, revision: saved.revision + 1 };
+    return response({ saved: true, revision: saved.revision });
+  }, undefined, {}, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }), { confirm: () => true });
+  await settle();
+  assert.equal(app.evaluate('conflict'), true);
+  await conflictButton(app, 'Keep this device’s progress').onclick();
+  assert.deepEqual(posts.map(post => [post.revision, post.progress.xp]), [[9, 60]]);
+  assert.equal(saved.progress.xp, 60);
+  assert.equal(app.evaluate('conflict'), false);
+  assert.equal(app.evaluate('dirty'), false);
+  assert.equal(drafts(app).length, 0);
+});
+
+test('choosing account progress also clears other unsent copies so the conflict does not return', async () => {
+  const stale = (xp, key) => ({ [`wortwerk-account-draft:${key}`]: JSON.stringify({ account: user, revision: 3, dirty: true, state: { ...empty(), xp } }) });
+  const fetch = async path => response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 });
+  const app = boot(fetch, undefined, {}, { ...stale(50, 'a'), ...stale(60, 'b') }, { confirm: () => true });
+  await settle();
+  assert.equal(app.evaluate('conflict'), true);
+  await conflictButton(app, 'Use account progress').onclick();
+  assert.equal(app.evaluate('state.xp'), 900);
+  assert.equal(drafts(app).length, 0);
+  const reopened = boot(fetch, undefined, {}, {}, { storage: app.storage });
+  await settle();
+  assert.equal(reopened.evaluate('conflict'), false);
+});
+
+test('a conflict choice made before newer answers arrived asks again instead of doing nothing', async () => {
+  let release;
+  const app = boot(async (path, init) => {
+    if (path === '/api/auth/me') return response({ user });
+    if (init?.method === 'POST') return response({ error: 'Progress changed in another tab or device.' }, 409);
+    if (release === undefined) return response({ userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 });
+    return await new Promise(resolve => { release = () => resolve(response({ userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 })); });
+  }, undefined, {}, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }), { confirm: () => true });
+  await settle();
+  release = null;
+  const choice = conflictButton(app, 'Use account progress').onclick();
+  await settle();
+  app.evaluate('state.xp=61;save()');
+  release();
+  await choice;
+  assert.equal(app.evaluate('state.xp'), 61);
+  assert.match(app.elements.get('#syncStatus').textContent, /Choose again/);
+});
+
+test('a lost save recognised on retry clears the offline notice once everything is saved', async () => {
+  let saved = { userId: user.id, progress: empty(), revision: 3 };
+  let drop = true, online = false;
+  const app = boot(async (path, init) => {
+    if (path === '/api/auth/me') { if (!online) throw new TypeError('Failed to fetch'); return response({ user }); }
+    if (init?.method !== 'POST') return response(saved);
+    const post = JSON.parse(init.body);
+    if (post.revision !== saved.revision) return response({ error: 'Progress changed in another tab or device.' }, 409);
+    saved = { ...saved, progress: post.progress, revision: saved.revision + 1 };
+    if (drop) { drop = false; throw new TypeError('Failed to fetch'); }
+    return response({ saved: true, revision: saved.revision });
+  }, undefined, {}, deviceCopy(empty()));
+  await settle();
+  assert.equal(app.evaluate('offlineStart'), true);
+  app.evaluate('state.xp=45;save()');
+  await app.evaluate('flushProgress()');
+  assert.match(app.elements.get('#syncStatus').textContent, /offline/);
+  online = true;
+  await app.evaluate('reconnect()');
+  assert.equal(app.evaluate('offlineStart'), false);
+  assert.equal(app.evaluate('dirty'), false);
+  assert.equal(app.elements.get('#syncStatus').textContent, '');
+  assert.equal(app.elements.get('#syncStatus').children.length, 0);
+});
+
+test('the two conflict choices cannot run at the same time', async () => {
+  const pending = [];
+  let hold = false;
+  const posts = [];
+  const saved = { userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 };
+  const app = boot(async (path, init) => {
+    if (path === '/api/auth/me') return response({ user });
+    if (init?.method === 'POST') { posts.push(JSON.parse(init.body)); return response({ error: 'Progress changed in another tab or device.' }, 409); }
+    return hold ? await new Promise(resolve => pending.push(() => resolve(response(saved)))) : response(saved);
+  }, undefined, {}, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }), { confirm: () => true });
+  await settle();
+  hold = true;
+  const first = conflictButton(app, 'Use account progress').onclick();
+  const second = conflictButton(app, 'Keep this device’s progress').onclick();
+  await settle();
+  pending.forEach(release => release());
+  await Promise.all([first, second]);
+  await settle();
+  assert.equal(app.evaluate('state.xp'), 900);
+  assert.equal(app.evaluate('dirty'), false);
+  assert.equal(drafts(app).length, 0, 'the account copy is not written back as unsent work');
+  assert.equal(posts.length, 0);
+});
+
+test('keeping this device’s progress leaves other unsent copies alone if the save is refused again', async () => {
+  const stale = (xp, key) => ({ [`wortwerk-account-draft:${key}`]: JSON.stringify({ account: user, revision: 3, dirty: true, state: { ...empty(), xp } }) });
+  let saved = { userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 };
+  const app = boot(async (path, init) => {
+    if (path === '/api/auth/me') return response({ user });
+    if (init?.method !== 'POST') return response(saved);
+    // Another device saves first, so this keep attempt is refused.
+    saved = { ...saved, progress: { ...empty(), xp: 950 }, revision: 10 };
+    return response({ error: 'Progress changed in another tab or device.' }, 409);
+  }, undefined, {}, { ...stale(50, 'a'), ...stale(60, 'b') }, { confirm: () => true });
+  await settle();
+  assert.equal(app.evaluate('state.xp'), 50);
+  await conflictButton(app, 'Keep this device’s progress').onclick();
+  assert.equal(app.evaluate('conflict'), true);
+  assert.ok(drafts(app).some(copy => copy.state.xp === 60), 'the other closed tab’s work is kept until a choice succeeds');
+});
+
+test('retrying a failed load still restores the drafts this page claimed', async () => {
+  const locks = lockManager();
+  let fail = true;
+  const app = boot(async path => {
+    if (path === '/api/auth/me') return response({ user });
+    if (fail) { fail = false; return response({ error: 'Unavailable' }, 503); }
+    return response({ userId: user.id, progress: { ...empty(), xp: 40 }, revision: 3 });
+  }, undefined, { navigator: { locks } }, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }));
+  await settle();
+  assert.equal(app.evaluate('ready'), false);
+  await app.evaluate('loadAccount()');
+  assert.equal(app.evaluate('ready'), true);
+  assert.equal(app.evaluate('state.xp'), 60);
+  assert.equal(app.evaluate('dirty'), true);
+});
+
+test('a draft removed while its lock was being acquired is not restored', async () => {
+  let storage;
+  const locks = lockManager(name => { if (name.startsWith('wortwerk-account-draft:old')) storage.delete(name); });
+  storage = new Map([['wortwerk-account-draft:old', JSON.stringify({ account: user, revision: 3, dirty: true, state: { ...empty(), xp: 60 } })]]);
+  const app = boot(async path => response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: { ...empty(), xp: 70 }, revision: 4 }),
+    undefined, { navigator: { locks } }, {}, { storage });
+  await settle();
+  assert.equal(app.evaluate('state.xp'), 70);
+  assert.equal(app.evaluate('conflict'), false);
+  assert.equal(app.evaluate('dirty'), false);
+});
+
+test('a failed Web Locks claim opens the app but leaves the draft for a later launch', async () => {
+  for (const request of [() => Promise.reject(new Error('SecurityError')), () => { throw new Error('SecurityError'); }]) {
+    const app = boot(async path => response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: { ...empty(), xp: 40 }, revision: 3 }),
+      undefined, { navigator: { locks: { request } } }, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }));
+    await settle();
+    await settle();
+    assert.equal(app.evaluate('ready'), true);
+    assert.equal(app.evaluate('state.xp'), 40);
+    assert.equal(app.evaluate('dirty'), false);
+    assert.equal(JSON.parse(app.storage.get('wortwerk-account-progress')).state.xp, 60);
+  }
+});
+
+test('an offline launch does not take unsent work that another open tab owns as saved progress', async () => {
+  const locks = lockManager();
+  locks.held.add('wortwerk-account-progress');
+  const app = boot(offline, undefined, { navigator: { locks } }, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }));
+  await settle();
+  await settle();
+  assert.equal(app.evaluate('ready'), false);
+  assert.match(app.elements.get('#syncStatus').textContent, /another tab/);
+});
+
+test('a kept copy that is saved later, after a Retry, still clears the other unsent copies', async () => {
+  const stale = (xp, key) => ({ [`wortwerk-account-draft:${key}`]: JSON.stringify({ account: user, revision: 3, dirty: true, state: { ...empty(), xp } }) });
+  let saved = { userId: user.id, progress: { ...empty(), xp: 900 }, revision: 9 };
+  let online = false;
+  const app = boot(async (path, init) => {
+    if (path === '/api/auth/me') return response({ user });
+    if (init?.method !== 'POST') return response(saved);
+    if (!online) throw new TypeError('Failed to fetch');
+    const post = JSON.parse(init.body);
+    saved = { ...saved, progress: post.progress, revision: saved.revision + 1 };
+    return response({ saved: true, revision: saved.revision });
+  }, undefined, {}, { ...stale(50, 'a'), ...stale(60, 'b') }, { confirm: () => true });
+  await settle();
+  await conflictButton(app, 'Keep this device’s progress').onclick();
+  assert.ok(drafts(app).some(copy => copy.state.xp === 60), 'kept while the choice has not been saved');
+  online = true;
+  assert.equal(await app.evaluate('flushProgress()'), true);
+  assert.equal(saved.progress.xp, 50);
+  assert.equal(drafts(app).length, 0);
+});
+
+test('drafts are still kept on the device where crypto.randomUUID is unavailable', async () => {
+  const app = boot(offline, undefined, {}, deviceCopy({ ...empty(), xp: 40 }), { crypto: undefined });
+  await settle();
+  app.evaluate('state.xp=50;save()');
+  await app.evaluate('flushProgress()');
+  assert.equal(drafts(app)[0].state.xp, 50);
+  assert.equal(app.evaluate('draftSaved'), true);
 });
 
 test('reconnecting without offline answers picks up progress saved on another device', async () => {

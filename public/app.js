@@ -24,7 +24,38 @@ const $=s=>document.querySelector(s), content=$('#content');
 let account=null, ready=false, revision=0, dirty=false, saving=null, changeNumber=0, syncBlocked=false;
 const LEGACY_COPY='wortwerk-account-progress', DEVICE_COPY='wortwerk-account-cache';
 const DRAFT_PREFIX='wortwerk-account-draft:', DRAFT_TAB='wortwerk-active-draft';
-let offlineStart=false, draft=null, localDraftKey=null, draftSaved=false, conflict=false;
+let offlineStart=false, draft=null, draftSaved=false, conflict=false, otherDrafts=[], sent=null, resolving=false, keepChosen=false;
+// Each page owns one draft key and holds a Web Lock on it while open, so other tabs can tell
+// a live tab's draft from one a closed tab left behind.
+const locks=window.navigator?.locks;
+const uid=()=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
+const localDraftKey=DRAFT_PREFIX+uid();
+// Without Web Locks every draft is claimable. A lock call that fails claims nothing; a later launch tries again.
+function hold(name,ifAvailable=false){
+  if(!locks)return Promise.resolve(true);
+  return new Promise(resolve=>{
+    try{locks.request(name,{ifAvailable},lock=>{resolve(Boolean(lock));return lock&&new Promise(()=>{})}).catch(()=>resolve(false))}
+    catch{resolve(false)}
+  });
+}
+const claimedKeys=new Set();
+void hold(localDraftKey);
+// A save whose response never arrived may still have reached the server. `sent` remembers what was sent from
+// the current revision, so finding exactly that progress one revision later counts as this device's own save.
+const canonical=value=>JSON.stringify(value,(key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v);
+function digest(value){
+  const text=canonical(value);let a=2166136261,b=0x9747b28c;
+  for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,0x5bd1e995);b^=b>>>15}
+  return (a>>>0).toString(36)+'.'+(b>>>0).toString(36);
+}
+// Loaded progress gets missing defaults filled in, so compare with those defaults on both sides.
+const sameProgress=(a,b)=>canonical({...defaultState,...a})===canonical({...defaultState,...b});
+function noteSend(progress){
+  const hash=digest(progress);
+  if(sent?.revision!==revision)sent={revision,hashes:[]};
+  if(!sent.hashes.includes(hash))sent.hashes=[...sent.hashes,hash].slice(-50);
+}
+const landed=data=>Boolean(sent&&data.revision===sent.revision+1&&sent.hashes.includes(digest(data.progress)));
 function readStored(key){
   try{const raw=localStorage.getItem(key);return raw?{key,raw,copy:JSON.parse(raw)}:null}catch{return null}
 }
@@ -32,20 +63,26 @@ function readDeviceCopy(){return (readStored(DEVICE_COPY)||readStored(LEGACY_COP
 function cacheProgress(progress,base){
   try{localStorage.setItem(DEVICE_COPY,JSON.stringify({account,revision:base,state:progress}))}catch{/* Offline opens need a cached copy. */}
 }
-function readDraft(id){
-  const matches=record=>record?.copy?.account?.id===id&&record.copy.dirty;
+// Unsent work this account left on the device, this tab's own draft first. Drafts still locked by an open tab
+// are skipped; the rest are claimed so that only one tab picks each of them up.
+async function claimDrafts(id){
+  const keys=[];
   try{
     const key=window.sessionStorage?.getItem(DRAFT_TAB);
-    const preferred=key?.startsWith(DRAFT_PREFIX)&&readStored(key);
-    if(matches(preferred))return preferred;
+    if(key?.startsWith(DRAFT_PREFIX))keys.push(key);
     // A closed tab loses its pointer, but its unsent work still lives on this device.
-    for(let i=0;i<localStorage.length;i++){
-      const key=localStorage.key(i);
-      if(key?.startsWith(DRAFT_PREFIX)){const entry=readStored(key);if(matches(entry))return entry}
-    }
+    for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(DRAFT_PREFIX)&&!keys.includes(key))keys.push(key)}
   }catch{/* Storage is unavailable. */}
-  const legacy=readStored(LEGACY_COPY);
-  return matches(legacy)?legacy:null;
+  keys.push(LEGACY_COPY);
+  const matches=record=>record?.copy?.account?.id===id&&record.copy.dirty;
+  const claimed=[];
+  for(const key of keys){
+    if(!matches(readStored(key))||!(claimedKeys.has(key)||await hold(key,true)))continue;
+    claimedKeys.add(key);
+    // Read again: its previous owner may have saved and removed it while the lock was pending.
+    const record=readStored(key);if(matches(record))claimed.push(record);
+  }
+  return claimed;
 }
 function forgetDraft(record){
   try{if(record&&localStorage.getItem(record.key)===record.raw)localStorage.removeItem(record.key)}catch{/* Nothing to remove. */}
@@ -62,8 +99,7 @@ function keepDraft(){
   draftSaved=false;
   try{
     // Each live page writes to its own key, even if a duplicate tab inherited the same pointer.
-    localDraftKey??=DRAFT_PREFIX+crypto.randomUUID();
-    const raw=JSON.stringify({account,revision,dirty:true,state});
+    const raw=JSON.stringify({account,revision,dirty:true,state,sent});
     localStorage.setItem(localDraftKey,raw);
     if(draft?.key!==localDraftKey)forgetDraft(draft);
     draft={key:localDraftKey,raw};
@@ -77,24 +113,37 @@ const save=()=>{updateChrome();if(account){dirty=true;changeNumber++;keepDraft()
 function syncNotice(message,retry=false){const box=$('#syncStatus');box.textContent=message;if(retry)addSyncButton('Retry',()=>void flushProgress())}
 function addSyncButton(text,action){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=action;$('#syncStatus').append(b);return b}
 function showConflict(prefix=''){
-  conflict=true;syncBlocked=true;
+  conflict=true;syncBlocked=true;keepChosen=false;
   syncNotice(prefix+'Your account has newer progress. It was not overwritten. Your unsaved progress is '+draftLocation());
   addSyncButton('Download local copy',()=>{
     const blob=new Blob([JSON.stringify({userId:account.id,revision,progress:state},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download='wortwerk-local-progress.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
-  const button=addSyncButton('Use account progress',async()=>{
-    if(!confirm('Use the progress saved in your account and remove this unsent copy? Download the local copy first if you want to keep it.'))return;
-    const version=changeNumber;
-    button.disabled=true;
-    try{
-      const data=await fetchAccountProgress();
-      if(version!==changeNumber)return; // Don't discard any work added while the fetch was in flight.
-      forgetDraft(draft);draft=null;dirty=false;draftSaved=false;syncBlocked=false;conflict=false;offlineStart=false;
-      loadSavedProgress(data);syncNotice('');go(currentView);
-    }catch{showConflict('Could not load account progress. ')}
-    finally{button.disabled=false}
+  const resolve=(label,question,apply)=>{
+    const button=addSyncButton(label,async()=>{
+      if(resolving||!confirm(question))return;
+      const version=changeNumber;
+      resolving=true;button.disabled=true;
+      try{
+        const data=await fetchAccountProgress();
+        // Don't act on a choice made before newer answers arrived.
+        if(version!==changeNumber)return showConflict('New answers were added meanwhile. Choose again. ');
+        syncBlocked=false;conflict=false;offlineStart=false;sent=null;syncNotice('');
+        await apply(data);
+      }catch{showConflict('Could not reach your account. ')}
+      finally{resolving=false;button.disabled=false}
+    });
+  };
+  resolve('Use account progress','Use the progress saved in your account and discard the unsent progress on this device? Download the local copy first if you want to keep it.',data=>{
+    // Other unsent copies from closed tabs would raise the same conflict again on the next launch.
+    forgetDraft(draft);draft=null;dirty=false;draftSaved=false;dropOtherDrafts();
+    loadSavedProgress(data);go(currentView);
+  });
+  resolve('Keep this device’s progress','Replace the progress saved in your account with the progress on this device? The account’s newer progress will be lost.',async data=>{
+    // The other copies go once this one is saved, which may only happen after a Retry or reconnect.
+    revision=data.revision;keepChosen=true;keepDraft();
+    await flushProgress();
   });
 }
 async function fetchAccountProgress(){
@@ -109,6 +158,8 @@ function loadSavedProgress(data){
   revision=data.revision;
   scheduleLearnedWords();cacheProgress(state,revision);updateChrome();
 }
+function dropOtherDrafts(){otherDrafts.forEach(forgetDraft);otherDrafts=[];keepChosen=false}
+function finishDraft(){dirty=false;forgetDraft(draft);draft=null;draftSaved=false;sent=null}
 function flushProgress(){
   if(saving)return saving;
   if(!account||!ready||!dirty||syncBlocked)return Promise.resolve(!dirty);
@@ -116,21 +167,30 @@ function flushProgress(){
     while(dirty){
       const version=changeNumber;
       const payload={userId:account.id,revision,progress:structuredClone(state)};
+      noteSend(payload.progress);keepDraft();
       try{
         const response=await fetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),keepalive:true}).catch(()=>null);
         if(!response){syncNotice(OFFLINE+' Your unsaved progress is '+draftLocation(),true);return false}
         const result=await response.json();
         if(!response.ok){
-          if(response.status===401||response.status===409)syncBlocked=true;
           if(response.status===409){
             const latest=await fetchAccountProgress().catch(()=>null);
-            if(latest&&latest.revision!==revision){cacheProgress(latest.progress??defaultState,latest.revision);showConflict();return false}
+            // An earlier send of this progress did land; carry on from its revision.
+            if(latest&&landed(latest)){
+              revision=latest.revision;sent=null;offlineStart=false;cacheProgress(latest.progress,revision);syncNotice('');
+              if(keepChosen)dropOtherDrafts();
+              if(sameProgress(state,latest.progress)&&version===changeNumber)finishDraft();
+              continue;
+            }
+            if(latest&&latest.revision!==revision){syncBlocked=true;cacheProgress(latest.progress??defaultState,latest.revision);showConflict();return false}
           }
+          if(response.status===401||response.status===409)syncBlocked=true;
           throw new Error(result.error||'Could not save progress.');
         }
-        revision=result.revision;offlineStart=false;
+        revision=result.revision;offlineStart=false;sent=null;
+        if(keepChosen)dropOtherDrafts();
         cacheProgress(payload.progress,revision);
-        if(version===changeNumber){dirty=false;forgetDraft(draft);draft=null;draftSaved=false}
+        if(version===changeNumber)finishDraft();
         else keepDraft();
         syncNotice('');
       }catch(error){syncNotice((error.message||'Connection lost.')+' Your unsaved progress remains '+draftLocation(),!syncBlocked);return false}
@@ -737,16 +797,21 @@ async function loadAccount(){
     if(response&&!response.ok)throw new Error('Cannot load your account.');
     account=response?(await response.json()).user:copy.account;
     if(account){
-      draft=readDraft(account.id);
+      [draft=null,...otherDrafts]=await claimDrafts(account.id);
       const data=response?await fetchAccountProgress():null;
       if(data)loadSavedProgress(data);
-      if(draft||!data){
-        const local=draft?.copy??copy;
+      const local=draft?.copy??(data||copy?.dirty?null:copy);
+      if(!data&&!local)throw new Error('Your unsent progress is open in another tab. Continue there, or close it and reload.');
+      if(local){
         state={...structuredClone(defaultState),...upgradeProgress(local.state)};
-        revision=local.revision;dirty=Boolean(draft);draftSaved=dirty;
+        revision=local.revision;sent=local.sent??null;dirty=Boolean(draft);draftSaved=dirty;
+      }
+      if(draft&&data&&revision!==data.revision){
+        // The tab closed before its last save answered, but that save reached the account.
+        if(landed(data)){revision=data.revision;sent=null;if(sameProgress(state,data.progress))finishDraft()}
+        else conflict=true;
       }
       offlineStart=!response;
-      conflict=Boolean(draft&&data&&draft.copy.revision!==data.revision);
       const name=document.createElement('span');name.textContent=account.email;
       const button=document.createElement('button');button.className='sound-toggle';button.textContent='Sign out';button.onclick=signOut;
       $('#account').replaceChildren(name,button);
