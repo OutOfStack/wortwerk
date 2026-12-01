@@ -800,8 +800,11 @@ async function loadAccount(){
       [draft=null,...otherDrafts]=await claimDrafts(account.id);
       const data=response?await fetchAccountProgress():null;
       if(data)loadSavedProgress(data);
-      const local=draft?.copy??(data||copy?.dirty?null:copy);
+      const local=draft?.copy??(data||copy?.dirty||!copy?.state?null:copy);
       if(!data&&!local)throw new Error('Your unsent progress is open in another tab. Continue there, or close it and reload.');
+      // An offline launch from a legacy copy has no account cache yet. Record the account without a saved base,
+      // so later offline launches still find its drafts once the legacy copy has moved into one.
+      if(!data&&!readStored(DEVICE_COPY))cacheProgress(null,local.revision);
       if(local){
         state={...structuredClone(defaultState),...upgradeProgress(local.state)};
         revision=local.revision;sent=local.sent??null;dirty=Boolean(draft);draftSaved=dirty;

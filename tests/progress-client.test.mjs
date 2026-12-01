@@ -731,6 +731,20 @@ test('a kept copy that is saved later, after a Retry, still clears the other uns
   assert.equal(drafts(app).length, 0);
 });
 
+test('offline launches keep working after a legacy unsent copy moves into a draft', async () => {
+  const first = boot(offline, undefined, {}, deviceCopy({ ...empty(), xp: 60 }, { dirty: true }));
+  await settle();
+  first.evaluate('state.xp=61;save()');
+  await first.evaluate('flushProgress()');
+  assert.equal(first.storage.has('wortwerk-account-progress'), false, 'the legacy copy has moved into a draft');
+  const again = boot(offline, undefined, {}, {}, { storage: first.storage });
+  await settle();
+  assert.equal(again.evaluate('ready'), true);
+  assert.equal(again.evaluate('account.id'), user.id);
+  assert.equal(again.evaluate('state.xp'), 61);
+  assert.equal(again.evaluate('dirty'), true);
+});
+
 test('drafts are still kept on the device where crypto.randomUUID is unavailable', async () => {
   const app = boot(offline, undefined, {}, deviceCopy({ ...empty(), xp: 40 }), { crypto: undefined });
   await settle();
