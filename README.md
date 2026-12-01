@@ -139,6 +139,28 @@ Learned words return as typed spaced checks after 3, 7 and 21 days, then every
 counts the word as known. Guided practice starts with up to five due checks,
 oldest first.
 
+## Offline progress and sync conflicts
+
+Signed-in practice can continue offline after an online visit. Unsent progress
+stays on this browser and syncs when the saved account revision still matches
+the one the practice started from. If a different tab or device has already
+saved progress, Wortwerk keeps the account version unchanged and shows the
+unsent local version in the conflicting tab, even after a reload.
+
+A save whose response never arrived (the tab closed or the connection dropped)
+is not a conflict: each draft remembers a digest of what it sent, and finding
+exactly that progress one revision later counts as its own save. Each open tab
+holds a Web Lock on its draft, so a newly opened tab only takes over drafts
+that closed tabs left behind.
+
+**Download local copy** exports the unsent snapshot as JSON for safekeeping.
+**Use account progress** loads the newest saved copy and, after confirmation
+and a successful load, removes the unsent snapshots of this account from this
+browser. **Keep this device's progress** replaces the account copy with the
+local one after confirmation. The two histories are not merged automatically.
+Refresh any older open tabs after updating to this version so they use the new
+sync behavior.
+
 ## Streaks and activity
 
 `activityLog` stores answers per local calendar day (`YYYY-MM-DD`) for the latest
