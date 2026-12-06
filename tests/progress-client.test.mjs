@@ -7,7 +7,7 @@ import { WORDS, VOCABULARY_VERSION } from '../public/vocabulary.js';
 import * as levels from '../public/levels.js';
 import * as grammar from '../public/grammar-progress.js';
 import { RULES } from '../public/grammar.js';
-import { THEORY } from '../public/grammar-theory.js';
+import { THEORY, genderTip } from '../public/grammar-theory.js';
 import { GRAMMAR_EN } from '../public/grammar-translations.js';
 import { topicIcon } from '../public/topic-icons.js';
 
@@ -222,7 +222,7 @@ function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {},
   const storage = options.storage ?? new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)], ...Object.entries(stored)]);
   const context = vm.createContext({
     structuredClone, setTimeout, clearTimeout, fetch, crypto: 'crypto' in options ? options.crypto : { randomUUID }, confirm: options.confirm,
-    ...levels, ...grammar, RULES, THEORY, GRAMMAR_EN, topicIcon, VOCABULARY_VERSION,
+    ...levels, ...grammar, RULES, THEORY, genderTip, GRAMMAR_EN, topicIcon, VOCABULARY_VERSION,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
     localStorage: { get length() { return storage.size; }, key: i => [...storage.keys()][i], getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     window: { addEventListener() {}, ...windowExtras }, location: { assign() {} },
@@ -1106,6 +1106,21 @@ test('separable verbs use two gaps so the infinitive cue cannot reveal the prefi
   assert.match(complete('Ich ___ morgen ___. (ankommen)', 'ankomme … —'), />Ich <mark>ankomme<\/mark> morgen\.</);
   assert.equal(app.evaluate("grammarSpeech('Wir ___ abends ___. (fernsehen)','sehen … fern')"), 'Wir sehen abends fern.');
   assert.equal(app.evaluate("canType(['Ich ___ morgen ___. (ankommen)','komme … an',['ankomme … —']])"), false);
+});
+
+test('a wrong article shows the gender clue for that noun, in grammar and vocabulary practice', async () => {
+  const app = boot(async () => response({ user: null }));
+  await settle();
+  app.evaluate("const q=RULES.find(r=>r.id==='articles').qs.find(([prompt])=>prompt.startsWith('___ Küche '));session={type:'grammar',rule:RULES.find(r=>r.id==='articles'),current:{kind:'choice',prompt:q[0],answer:q[1]}}");
+  assert.match(app.evaluate('answerFeedback(false)'), /Tip: Most nouns ending in ‑e → die\./);
+  assert.doesNotMatch(app.evaluate('answerFeedback(true)'), /Tip:/);
+  app.evaluate("const w=WORDS.find(word=>word.de==='das Wohnzimmer');session={type:'words',current:{...wordForm(w,5),word:w}}");
+  assert.match(app.evaluate('answerFeedback(false)'), /Tip: Wohn·zimmer: a compound noun/);
+  const theory = app.evaluate("ruleTheory(RULES.find(r=>r.id==='accusative'))");
+  assert.match(theory, /<h4>Shortcuts<\/h4>/);
+  assert.match(theory, /end in ‑n:/, 'suffix hyphens do not break');
+  app.evaluate("session.current.label='Choose the German word'");
+  assert.doesNotMatch(app.evaluate('answerFeedback(false)'), /Tip:/);
 });
 
 test('every grammar exercise shows its English meaning after the answer', async () => {

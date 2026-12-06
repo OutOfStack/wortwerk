@@ -1,13 +1,13 @@
 import { WORDS, VOCABULARY_VERSION } from './vocabulary.js';
 import { RULES } from './grammar.js';
-import { THEORY } from './grammar-theory.js';
+import { THEORY, genderTip } from './grammar-theory.js';
 import { GRAMMAR_EN } from './grammar-translations.js';
 import { GRAMMAR_VERSION, grammarStatus, recordGrammarAnswer, exerciseDeck } from './grammar-progress.js';
 import { topicIcon } from './topic-icons.js';
 import { RANK_TITLES, MAX_LEVEL, xpForLevel, rankTitle, rankMeaning, levelProgress, XP_REWARDS, XP_VERSION, upgradeProgress } from './levels.js';
 
 
-function ruleTheory(rule){const t=THEORY[rule.id];return `<details class="rule-theory"><summary>Theory &amp; examples<span class="theory-rule-name"> · ${esc(rule.title)}</span></summary><div class="theory-body"><p>${esc(t.explanation)}</p><div class="theory-table" role="region" aria-label="${esc(rule.title)} forms" tabindex="0"><table><thead><tr>${t.headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(row=>`<tr>${row.map((cell,i)=>i===0?`<th scope="row">${esc(cell)}</th>`:`<td lang="de">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><h4>Examples</h4><ul class="theory-examples">${t.examples.map(([de,en])=>`<li><strong lang="de">${esc(de)} ${speakButton(de)}</strong><span>${esc(en)}</span></li>`).join('')}</ul><p class="theory-note"><strong>Remember:</strong> ${esc(t.note)}</p></div></details>`}
+function ruleTheory(rule){const t=THEORY[rule.id];return `<details class="rule-theory"><summary>Theory &amp; examples<span class="theory-rule-name"> · ${esc(rule.title)}</span></summary><div class="theory-body"><p>${esc(t.explanation)}</p><div class="theory-table" role="region" aria-label="${esc(rule.title)} forms" tabindex="0"><table><thead><tr>${t.headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(row=>`<tr>${row.map((cell,i)=>i===0?`<th scope="row">${esc(cell)}</th>`:`<td lang="de">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${t.tips?`<h4>Shortcuts</h4><ul class="theory-tips">${t.tips.map(tip=>`<li>${esc(tip).replace(/(^|[\s(/])-(?=\p{L})/gu,'$1‑')}</li>`).join('')}</ul>`:''}<h4>Examples</h4><ul class="theory-examples">${t.examples.map(([de,en])=>`<li><strong lang="de">${esc(de)} ${speakButton(de)}</strong><span>${esc(en)}</span></li>`).join('')}</ul><p class="theory-note"><strong>Remember:</strong> ${esc(t.note)}</p></div></details>`}
 
 const WORD_TARGET=6;
 const WORD_ROUND=10;
@@ -616,12 +616,14 @@ function grammarSpeech(prompt,answer){
  if(pieces)return pieces.map(([text])=>text).join('').replace(/\s+/g,' ').trim();
  return answer.split(' ').length>=3?answer:'';
 }
+// After a wrong article, the clue that predicts this noun's gender, if one applies.
+function genderLine(noun,article){const tip=noun&&genderTip(noun,article);return tip?`<br>Tip: ${esc(tip)}`:''}
 function answerFeedback(ok,value=''){
- if(session.type==='words'){const word=session.current.word;return `${ok?'':'Correct answer: '}${germanWord(word.de)} ${speakButton(word.de)} — ${esc(word.en)}<br><span class="word-progress">${wordCorrect(word)}/${WORD_TARGET} correct${isWordLearned(word)?` · ${session.current.justLearned?`Learned! +${XP_REWARDS.wordLearned} XP · `:''}${checkWhen(word)}`:''}</span>`}
+ if(session.type==='words'){const word=session.current.word;return `${ok?'':'Correct answer: '}${germanWord(word.de)} ${speakButton(word.de)} — ${esc(word.en)}${ok||session.current.label!=='Choose the article'?'':genderLine(word.de.split(' ')[1],word.de.split(' ')[0])}<br><span class="word-progress">${wordCorrect(word)}/${WORD_TARGET} correct${isWordLearned(word)?` · ${session.current.justLearned?`Learned! +${XP_REWARDS.wordLearned} XP · `:''}${checkWhen(word)}`:''}</span>`}
  const {answer:correct,prompt=''}=session.current,sentence=completedSentence(prompt,correct);
  const exact=ok&&session.current.kind==='type'&&value.trim()!==correct?`<br>Exact form: <strong lang="de">${esc(correct)}</strong>`:'';
  const spoken=grammarSpeech(prompt,correct);
- return (ok?'Well done.':'Correct answer: <strong lang="de">'+esc(correct)+'</strong>')+exact+(sentence?`<br>${sentence} ${speakButton(spoken)}`:spoken?` ${speakButton(spoken)}`:'')+translationLine(grammarEnglish(prompt,correct))+(session.justPassed?`<br><strong>Rule passed: ${ruleStatus(session.rule.id).correct} of ${ruleStatus(session.rule.id).size} correct! +${XP_REWARDS.rulePassed} XP</strong>`:'');
+ return (ok?'Well done.':'Correct answer: <strong lang="de">'+esc(correct)+'</strong>')+exact+(sentence?`<br>${sentence} ${speakButton(spoken)}`:spoken?` ${speakButton(spoken)}`:'')+translationLine(grammarEnglish(prompt,correct))+(ok||session.rule?.id!=='articles'?'':genderLine(prompt.match(/^___ (\S+)/)?.[1],correct))+(session.justPassed?`<br><strong>Rule passed: ${ruleStatus(session.rule.id).correct} of ${ruleStatus(session.rule.id).size} correct! +${XP_REWARDS.rulePassed} XP</strong>`:'');
 }
 function answer(value,button){
  if(session.locked)return;

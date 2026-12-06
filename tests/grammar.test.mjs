@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RULES } from '../public/grammar.js';
 import { WORDS } from '../public/vocabulary.js';
-import { THEORY } from '../public/grammar-theory.js';
+import { THEORY, genderTip } from '../public/grammar-theory.js';
 import { RULE_IDS, ruleTarget, recordGrammarAnswer, grammarStatus, exerciseDeck } from '../public/grammar-progress.js';
 import { upgradeProgress } from '../public/levels.js';
 
@@ -23,6 +23,7 @@ test('every grammar rule has its configured number of distinct exercises with on
     const theory = THEORY[rule.id];
     assert.ok(theory.explanation && theory.note && theory.examples.length >= 2, rule.id);
     assert.ok(theory.rows.every(row => row.length === theory.headers.length), rule.id);
+    assert.ok(rule.id === 'articles' || theory.tips?.length >= 2, `${rule.id}: shortcuts`);
   }
   assert.ok(RULES.find(rule => rule.id === 'perfect').qs.some(([prompt, answer]) => prompt.includes('nach Berlin gefahren') && answer === 'bin'));
   assert.ok(RULES.find(rule => rule.id === 'dative').qs.some(([prompt, answer]) => prompt.includes('mit ___ Frau') && answer === 'der'));
@@ -344,4 +345,19 @@ test('grammar sentences vary their verbs and objects instead of repeating a few'
   assert.ok(most(rule('local'), ([prompt]) => prompt.split(/ (in|auf|unter|neben|vor|hinter|über|an|zwischen|___) /)[0]) <= 2, 'local: objects change with the place');
   assert.ok(most(rule('reflexive'), ([prompt]) => prompt.split(' ')[1]) <= 3, 'reflexive: verbs are spread out');
   assert.equal(new Set(rule('separable').map(([prompt]) => prompt.match(/\((\p{L}+(?: \p{L}+)*)\)$/u)[1])).size >= 30, true, 'separable: 20 verbs with their meanings');
+});
+
+test('gender tips explain articles from compounds and endings, and never contradict the answer', () => {
+  assert.equal(genderTip('Zeitung', 'die'), 'Endings ‑ung, ‑heit, ‑keit, ‑schaft, ‑ion, ‑tät, ‑ik, ‑ei, ‑ie → die.');
+  assert.equal(genderTip('Wohnzimmer', 'das'), 'Wohn·zimmer: a compound noun takes the gender of its last part, das Zimmer.');
+  assert.equal(genderTip('Mädchen', 'das'), 'Diminutives (small things): ‑chen, ‑lein → das.');
+  assert.equal(genderTip('Name', 'der'), 'Exception: most nouns ending in ‑e are die, but this one is der.');
+  assert.equal(genderTip('Schwein', 'das'), '', 'a false compound (Sch·wein) and a non-matching -in stay silent');
+  assert.equal(genderTip('Beispiel', 'das'), '', 'Beispiel is not Bei + Spiel');
+  const nouns = WORDS.filter(word => /^(der|die|das) \S+$/.test(word.de)).map(word => word.de.split(' '));
+  for (const [article, noun] of nouns) {
+    const tip = genderTip(noun, article);
+    assert.ok(!tip || tip.endsWith(`this one is ${article}.`) || tip.endsWith(`→ ${article}.`) || tip.includes(`last part, ${article} `), `${article} ${noun}: ${tip}`);
+  }
+  assert.ok(nouns.filter(([article, noun]) => genderTip(noun, article) && !genderTip(noun, article).startsWith('Exception')).length >= nouns.length * 0.4, 'clues explain at least 40% of nouns');
 });

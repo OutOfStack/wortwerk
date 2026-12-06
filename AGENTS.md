@@ -1,43 +1,52 @@
-# Repository Guidelines
+# AGENTS.md
 
-## Project Structure & Module Organization
+Guidance for coding agents. Commands are in `package.json` scripts, and toolchain versions are in `package.json` and `.github/workflows/ci.yml`. Everything else lives in these docs:
 
-Wortwerk is a German A1–A2 practice app using React, Vinext/Vite, and Cloudflare Workers with D1.
+- [README.md](README.md): features, XP/vocabulary/grammar rules, progress version history, [local setup](README.md#local-development), [tests](README.md#tests), [deployment](README.md#deploy-to-your-own-cloudflare-account).
+- [PRODUCT.md](PRODUCT.md): users, purpose, positioning, constraints, brand commitments and product principles.
+- [DESIGN.md](DESIGN.md): visual design system (colours, type, components).
+- [docs/BACKLOG.md](docs/BACKLOG.md): planned larger changes (answer log, FSRS, grammar reviews).
 
-- `app/`: page shells, sign-in UI, and API route adapters.
-- `lib/`: authentication, password hashing, and validated progress persistence.
-- `public/`: imperative practice UI (`app.js`), vocabulary (`vocabulary.js`), grammar exercises, theory and translations (`grammar*.js`), XP and ranks (`levels.js`), topic icons, styles, web manifest and icons. The server imports `vocabulary.js`, `levels.js`, `grammar-progress.js` and `grammar-config.js` to validate progress, so they must stay dependency-free ES modules.
-- `db/schema.ts` and `drizzle/`: Drizzle schema and ordered SQL migrations.
-- `tests/`: authentication integration tests, client regression tests, grammar and level tests, and fixtures.
-- `scripts/`: local Worker tooling and deployment automation.
+## Module map
 
-## Build, Test, and Development Commands
+- [`app/`](app/): thin React/Vinext shell holding no app state. `page.tsx` renders the chrome (sidebar, topbar, `#content`) and loads `/app.js`. `api/auth/[action]/route.ts` dispatches on the last path segment, and `api/progress/route.ts` saves progress. Routes reach D1 through `env.DB` from `cloudflare:workers`.
+- [`public/app.js`](public/app.js): the whole practice UI as imperative DOM code that re-renders `#content` from a global `state`. It also handles client progress, offline drafts and sync conflicts.
+- [`public/sw.js`](public/sw.js): offline cache. It tries the network first and passes `/api/` calls straight through.
+- Shared with the server: [`vocabulary.js`](public/vocabulary.js) (words, permanent IDs, `VOCABULARY_VERSION`), [`levels.js`](public/levels.js) (XP, ranks, `XP_VERSION`, `upgradeProgress`), [`grammar-progress.js`](public/grammar-progress.js) (scores, completion, `GRAMMAR_VERSION`, deterministic `exerciseDeck(rule, cycle)`) and [`grammar-config.js`](public/grammar-config.js) (round sizes, pass targets `ceil(n × 7/8)`). `lib/progress.ts` imports them to validate saves.
+- Grammar content in `public/`:
+  - [`grammar.js`](public/grammar.js), [`grammar-topics.js`](public/grammar-topics.js) and [`grammar-more.js`](public/grammar-more.js): first-round exercises in curated order.
+  - [`grammar-extra.js`](public/grammar-extra.js): exercises mixed into later rounds.
+  - [`grammar-options.js`](public/grammar-options.js): distractors.
+  - [`grammar-theory.js`](public/grammar-theory.js): theory cards, plus `GENDER_CUES` and `genderTip()`. More theory lives in `grammar-topics.js` and `grammar-more.js`.
+  - [`grammar-translations.js`](public/grammar-translations.js): English sentence translations.
+- [`lib/`](lib/): hand-rolled auth in `auth.ts`, `auth-handlers.ts` and `password.ts` (scrypt hashes, sessions stored as hashes, origin checks, D1 rate limits). [`progress.ts`](lib/progress.ts) stores one JSON snapshot per user, validated with zod, and rejects stale revisions and mismatched versions.
+- [`db/schema.ts`](db/schema.ts) and [`drizzle/`](drizzle/): Drizzle schema and ordered migrations.
+- [`scripts/worker-env.mjs`](scripts/worker-env.mjs) sets paths that Wrangler captures when it loads, so `vite.config.ts` imports it first. [`scripts/deploy-cloudflare.mjs`](scripts/deploy-cloudflare.mjs) runs build, migrations and deploy.
+- [`tests/`](tests/):
+  - `auth.test.mjs` runs `auth-worker.ts` in Miniflare against an in-memory D1 with the real migrations.
+  - `progress-client.test.mjs` strips the imports from `app.js` and runs it in `node:vm`; call internals with `app.evaluate(...)`.
+  - `legacy-word-ids.json` pins historical word IDs.
 
-Use Node.js 22.13+ and pnpm 11.25.0.
+## Do
 
-- `pnpm install --frozen-lockfile`: install locked dependencies.
-- `pnpm exec wrangler d1 migrations apply DB --local --config wrangler.jsonc --persist-to .wrangler/state`: initialize or update local D1.
-- `pnpm dev`: start development on port 5173.
-- `pnpm build`: generate the production bundle; `pnpm start` serves it locally through Wrangler.
-- `pnpm test`: run all Node tests.
-- `pnpm typecheck` and `pnpm lint`: check strict TypeScript and ESLint rules.
-- `pnpm db:generate`: generate migrations after schema changes.
-- `pnpm deploy`: build, apply remote migrations, and deploy to Cloudflare.
+- Keep the four shared modules and every `public/*.js` dependency-free ES modules with explicit `.js` import paths. They run in the browser, on the server and in tests.
+- When `app.js` gets a new import, add its module to the import-stripping regex in `tests/progress-client.test.mjs`.
+- When the saved progress shape changes, bump `XP_VERSION`, `VOCABULARY_VERSION` or `GRAMMAR_VERSION`. Add an upgrade path in `upgradeProgress` / `upgradeGrammar`, keep accepting the older literal in `lib/progress.ts`, and record the change in the README version history.
+- Add regression tests for changes to auth, account isolation, progress revisions, vocabulary, grammar progress, or XP and levels. To run a single test: `node --test --test-name-pattern "<name>" tests/<file>.test.mjs`.
+- Run test, typecheck, lint and build before handing off work. Check visible changes on mobile and desktop.
+- Match the surrounding style: `public/app.js` is compact one-space, often single-line code; TypeScript uses two spaces. No formatter is configured.
+- Grammar theory must teach learners how to decide the answer, not just list forms:
+  - Give every new or changed rule `tips`, the well-known hints, mnemonics and cheat sheets for it (DOGFU, ADUSO, TeKaMoLo…). `tests/grammar.test.mjs` requires at least two per rule; `articles` uses `GENDER_CUES` instead.
+  - Keep tips accurate. Say "usually" for rules with exceptions and name the common exceptions.
+  - When app data can verify a clue, measure it before calling it reliable.
+  - When the exercise itself reveals a clue, consider showing it after a wrong answer, as `genderTip()` does.
+- Write commit subjects in the imperative ("Fix duplicate D1 bindings in Cloudflare Vite deployment"). Keep commits focused. A PR explains the problem, the resulting behaviour, how it was validated and any migration impact, with screenshots for UI changes.
 
-## Coding Style & Naming Conventions
+## Don't
 
-Use semicolons and ES modules. Match the surrounding style: TypeScript and most modules use two-space indentation, while `public/app.js` uses compact one-space, often single-line code. Existing files use both quote styles. Use camelCase for functions and variables, PascalCase for React components and types, and descriptive kebab-case filenames. Keep framework filenames such as `page.tsx` and `route.ts`. Use `@/` for root-relative TypeScript imports. ESLint uses Next.js Core Web Vitals and TypeScript configurations; no standalone formatter is configured.
-
-## Testing Guidelines
-
-Name tests `tests/*.test.mjs` and use `node:test` with strict assertions. Authentication tests run Workers and D1 through Miniflare. Add regression coverage for changed authentication, account isolation, progress revisions, vocabulary, grammar progress, or XP and level behavior. No numeric coverage threshold is configured. Run tests, typecheck, lint, and build before submitting; check visible changes on mobile and desktop.
-
-## Commit & Pull Request Guidelines
-
-Never commit or push changes unless the user explicitly asks for or approves that action. Completing a task does not authorize a commit or push. When changes are ready, you may suggest committing and pushing, but must wait for the user's approval before doing either. Permission to commit alone does not authorize pushing. This also applies to empty commits used to trigger deployments.
-
-History uses imperative, descriptive subjects such as “Fix duplicate D1 bindings in Cloudflare Vite deployment.” Keep commits focused. PRs should explain the problem, resulting behavior, validation, and migration implications; link relevant issues and include screenshots for UI changes.
-
-## Data & Configuration Safety
-
-Vocabulary IDs and grammar rule IDs are permanent progress keys: never renumber, rename or reuse them. When the saved progress shape changes, bump `XP_VERSION`, `VOCABULARY_VERSION` or `GRAMMAR_VERSION`, add an upgrade path, and keep accepting the older version in `lib/progress.ts`. Declare the `DB` binding only in `wrangler.jsonc`. Add migrations instead of rewriting applied ones. Never commit credentials or log passwords, cookies, or tokens.
+- Don't commit or push unless the user explicitly asks or approves. Finishing a task is not approval, permission to commit does not cover pushing, and this includes empty commits that trigger deploys.
+- Don't renumber, rename or reuse vocabulary IDs or grammar rule IDs: they are permanent progress keys.
+- Don't rewrite applied migrations; add new ones.
+- Don't declare the `DB` binding anywhere but `wrangler.jsonc`, and don't edit the generated `dist/server/wrangler.json`.
+- Don't lower the scrypt cost to fit the free-tier CPU limit.
+- Don't commit credentials, and don't log passwords, cookies or tokens.
