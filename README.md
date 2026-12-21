@@ -10,23 +10,36 @@ An early German A1–A2 practice app with English instructions.
   drawn from a bank of 2,698 grammar exercises.
 - Randomized multiple-choice answers use the same part of speech, preferring the same topic and level.
 - Vocabulary rounds have 10 words.
-- Per-word progress: six correct answers learn a word; spaced typed checks bring it back after
-  3, 7 and 21 days, then every 60 days.
+- Per-word progress: six correct answers learn a word, one step each; typed spaced checks then bring it
+  back on an FSRS schedule (90% desired retention), so intervals grow with each right answer.
 - Match pairs: boards of five German–English pairs from words already met.
 - Word order: build whole sentences from shuffled words.
 - “I know this” hides a word without awarding XP; restore it under Progress → Words marked known.
-- Vocabulary accepts optional articles, capitalization, ae/oe/ue/ss spellings and one slipped
-  letter in longer words.
+- Vocabulary accepts optional articles (a typed article must be right), capitalization, ae/oe/ue/ss
+  spellings, one slipped letter in longer words, and a word with the same meaning (die Fahrkarte or
+  das Ticket for “ticket”); the card's own word gets the credit.
+- Typed grammar, units and listening accept ae/oe/ue and ss, but never a plain vowel for an umlaut
+  (Apfel is not Äpfel). A wrong typed grammar answer gets one hinted retry; only the first try counts.
+- Feedback after a wrong answer says what went wrong (article, umlaut, ending or form) next to the
+  completed German sentence and its English translation.
 - Grammar completion at a topic-specific rolling target of at least 87.5%, with saved exercise positions.
 - Grammar theory, translated examples, tables and common mistakes.
 - XP-based levels (1 XP chosen, 2 XP typed, bonuses for learning a word and passing a topic) with 27 ranks named after materials, Holz 1 → Diamant 3, capped at 474,743 XP.
-- A Help page explaining scoring, XP, levels, shortcuts, pronunciation and streaks.
+- Help & settings behind the top-bar button (read-aloud, default grammar answer mode, and how
+  scoring, XP, levels, shortcuts, pronunciation and streaks work). The tab bar keeps four tabs.
 - Email/password registration, sign-in, sign-out and account-specific progress in Cloudflare D1.
 - Grammar answers by choosing or typing; feedback shows the completed sentence.
 - Keyboard shortcuts: 1–9 answer, Enter continues, typed letters and Backspace
   in letter-building. Letter tiles also have Undo and Clear.
-- Guided practice above the homepage stats starts with up to five due spaced checks, then mixes practised words with new A1 words before A2.
-- End-of-round review and targeted retry of missed words and sentences. Grammar retries earn XP without changing assessment history or the saved exercise position.
+- Today's practice: one planned round of due checks, words in progress and limited new words, plus
+  three grammar items (a due review of a passed topic, or the next exercises of the current topic).
+  Today lists exactly what the round holds, and unfinished rounds resume after a reload or Exit.
+- Six optional practical units (café, shopping, introductions, directions, appointments, talking about
+  yesterday) and listen-and-type dictation, each with its own record.
+- Progress leads with words in progress, retained words, delayed checks, what needs attention (with a
+  weak-word round) and this week from the answer log; XP, rank and streak come last.
+- End-of-round review of mistakes first, then targeted retry of missed words and sentences. Grammar retries earn XP without changing assessment history or the saved exercise position.
+- Conversation suggestions after vocabulary rounds and units. When at least two of the round's words fit an everyday scene (café, restaurant, market, clothes shop, returns, train tickets, directions, doctor, hotel, neighbour, weekend plans), the summary shows a goal and a **Copy practice prompt** button. The learner pastes the prompt into a text or voice chat with an AI assistant. On devices with the Web Share API, a share button also appears. The chat runs outside Wortwerk, so it earns no XP and changes no saved progress. Scenes and their word lists are in `public/scenes.js`.
 - Vocabulary topics with single-colour Lucide icons (ISC licence, `public/topic-icons.js`).
 - Daily streak (one missed day a week is forgiven) and a last-7-days chart based on local calendar days.
 - Web app manifest with 192/512 px and maskable PNG icons, so installed launch screens stay sharp.
@@ -123,10 +136,12 @@ practice count intact. Guest exclusions remain on the device; signed-in exclusio
 belong to the account and sync through D1.
 
 `vocabularyVersion` prevents older open tabs from overwriting newer fields:
-version 1 added `knownWordIds`, version 2 adds spaced checks (`wordReviews`).
-Existing progress loads with an empty exclusion list and no scheduled checks. The
-progress request limit is 128 KiB to accommodate all word records, spaced checks,
-known IDs, all grammar histories and the activity log together.
+version 1 added `knownWordIds`, version 2 added fixed-step spaced checks (`wordReviews`), and
+version 3 schedules checks with FSRS (`wordCards`) and adds the answer log (`answerLog`) and
+optional practice scores (`practice`). Older progress is upgraded when it loads, on the device and on
+the server; tabs running older versions must reload before saving. The progress request limit is
+512 KiB to accommodate all word records and cards, known IDs, all grammar histories and reviews, the
+full answer log and the activity log together.
 
 Each word cycles through its six correct answers as: German → English choice,
 English → German choice, letter building, typed recall, typed recall, and article
@@ -134,10 +149,74 @@ choice for nouns (letter building otherwise), so typing waits until the fourth
 answer. Counts saved under the earlier eight-answer target are read as at most six,
 so those words count as learned.
 
-Learned words return as typed spaced checks after 3, 7 and 21 days, then every
-60 days. A miss brings the check back the next day; passing the 21-day check
-counts the word as known. Guided practice starts with up to five due checks,
-oldest first.
+Learned words return as typed spaced checks scheduled by
+[FSRS](https://github.com/open-spaced-repetition/ts-fsrs) with its default weights, a desired
+retention of 90% and a one-year maximum interval. A check is graded only on its typed answer,
+so the rating is binary: right is Good, wrong is Again. Learning the word is its first Good review,
+so the first check comes 3 days later; each right check stretches the interval, and a miss brings the
+word back within days at lower stability. The learning ladder itself is unchanged. Days are local
+calendar days, so scheduling needs no clock or network. A word counts as **retained** once FSRS
+expects it to last 30 days.
+
+Each card is saved as `[due day, stability, difficulty, last review day, reviews, lapses]`. Version 2
+checks (`[due day, step]`) become cards with the same due day, so checks due today stay due. Their
+stability is the interval that step was waiting out (3, 7, 21 or 60 days), so a word past its
+21-day check stays retained. No review events are invented: the answer log starts empty.
+
+ts-fsrs 5.4.2 is vendored as `public/ts-fsrs.js` (MIT licence, one dependency-free module). Its
+header records the npm tarball and integrity hash, and `tests/word-reviews.test.mjs` checks the file
+against a SHA-256 hash, so updates are deliberate.
+
+## Today's practice
+
+Today leads with one round, described exactly: “13 items, about 4 minutes” with chips for its due
+checks, words in progress, new words and grammar.
+
+- Due checks come first, oldest first: up to 7 while other words are waiting, or a full round of 10
+  otherwise. Checks that don't fit are listed as waiting for the next round.
+- Words in progress follow: those last answered wrong first, then the ones seen longest ago. Words
+  started in topic rounds join this backlog; none are dropped.
+- New words (A1 before A2) only join while fewer than 15 words are in progress, so each word comes
+  back often enough to be learned. Marking a word known or learning it makes room.
+- Three grammar items close the round: a due review of a passed topic, or the next exercises of the
+  topic in progress, which count toward its assessment exactly as in topic practice.
+
+The current round is saved on the device under the guest or account it belongs to. After Exit, a
+reload or an offline restart, Today offers **Resume** after the last answered question; answers
+already given are never counted twice. A finished round, or one older than three days, is forgotten.
+Starting another round replaces the saved one. Match pairs always starts fresh and leaves it in place.
+Today also offers the current grammar topic and labels everything else as optional.
+
+## Units and listening
+
+Units (`public/units.js`) combine known words and grammar in an everyday situation: recall three of
+the unit's words, fill gaps in context, write two sentences from English, and answer three lines of
+a short scripted conversation. Answers are checked against curated German; `accept` lists the other
+valid ways to say each sentence, and case, punctuation and an extra or missing “bitte” don't matter.
+No AI or speech recognition is involved.
+
+Listening reads familiar words (those you have started) and short sentences, preferring started grammar
+topics with the device's German voice, at normal or slow speed, and you type what you hear. Nothing
+is shown before the answer is checked. Without a German voice, listening is shown as unavailable.
+
+Both are optional practice: they earn XP and keep their own record (`practice`: correct, answered,
+completed rounds). Only finished rounds enter this record. Word steps, checks and topic scores stay unchanged.
+
+## Progress and the answer log
+
+Progress leads with counts you can act on: words in progress, retained words, and delayed checks
+(answered at least 7 days after the word's last review) right first time over the last 30 days. Under
+**Needs attention** it lists words missed in the last 14 days with a weak-word round, grammar topics
+behind their pass rate, and passed topics whose reviews are slipping. **This week** counts words
+learned, spaced checks, delayed recall and grammar topics compared with the week before.
+
+These views read the answer log (`public/answer-log.js`): one entry per graded answer
+`[id, minute, kind, item, correct, detail]`, appended as it happens and kept for 60 days (3,000
+entries at most). Each entry has a random ID, so retries and merges never add it twice. The log is
+part of the saved progress, so it follows the same rules: guest answers stay on the device, account
+answers stay with that account, and guest answers are never imported into an account. Choosing
+“Keep this device's progress” in a sync conflict merges both copies of that account's log. The log
+starts with this version; earlier answers are not reconstructed, and views say when the log began.
 
 ## Offline progress and sync conflicts
 
@@ -244,12 +323,22 @@ A topic can pass partway through a later cycle. Passed status stays earned.
 
 The recent outcomes, total attempts and passed status are saved for guests and
 accounts. Leaving or reloading resumes at the next exercise. `grammarVersion: 3`
-preserves recorded answers, attempts and earned passes when topics grow. Shorter
+preserved recorded answers, attempts and earned passes when topics grew. Shorter
 histories fill up naturally as new answers arrive; no outcomes are fabricated.
 Unpassed topics require the full new window. Older 80-answer histories are trimmed
 only for topics that still use a smaller window. XP and word
 progress stay intact. Old percentage-only scores cannot reconstruct answer
 histories, so those start fresh. Old tabs must reload before saving.
+
+`grammarVersion: 4` adds reviews of passed topics (`grammarReviews`). A pass is permanent; a review
+is a set of three exercises from the whole bank, first a week after passing, then after 21, 60 and
+120 days while at least two of three are right (otherwise it returns in 3 days). Reviews keep their
+own record of the latest 12 answers (“4 of 5 recent reviews right”) and never change the topic
+score. Topics passed before this version get their first review spread over the next week.
+
+A wrong typed grammar answer gets one more try with a hint that names the kind of slip (article,
+umlaut, ending or form) without showing the answer. The first try is recorded as the assessment
+answer, with its XP; the second try earns nothing and is logged separately.
 
 Grammar reference checks: [Goethe-Institut grammar](https://www.goethe.de/ins/de/de/m/prf/grm.html),
 [Goethe-Institut two-way prepositions](https://www.goethe.de/resources/files/pdf134/pdf-spickzettel-wechselprpositionen.pdf),
@@ -405,6 +494,11 @@ and [CPU limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-
 - `public/grammar-translations.js`: English translations of grammar sentences.
 - `public/grammar-progress.js`: rolling grammar scores, completion, migration and round selection.
 - `public/topic-icons.js`: Lucide topic icons.
+- `public/scenes.js`: conversation scenes, scene matching and the copied practice prompt.
+- `public/units.js`: practical units and the sentence comparison they use (shared with the server).
+- `public/word-reviews.js`: FSRS scheduling of spaced checks and the upgrade from fixed steps.
+- `public/ts-fsrs.js`: vendored ts-fsrs 5.4.2 (MIT), with provenance in its header.
+- `public/answer-log.js`: the append-only answer log behind Progress.
 - `public/styles.css`: interface styles.
 - `app/page.tsx` and `app/sign-in/page.tsx`: app shell and account form.
 - `app/api/auth/[action]/route.ts`: register, login, logout and current-user endpoints.

@@ -2,8 +2,11 @@ import { z } from 'zod';
 import { failure, getUser, guardMutation, HttpError, json, readJson } from './auth';
 import { WORDS, VOCABULARY_VERSION } from '../public/vocabulary';
 import { upgradeProgress, XP_VERSION } from '../public/levels';
-import { GRAMMAR_VERSION, RULE_IDS, ruleTarget } from '../public/grammar-progress';
+import { GRAMMAR_VERSION, RULE_IDS, ruleTarget, GRAMMAR_REVIEW_DAYS, REVIEW_RECENT } from '../public/grammar-progress';
 import { PREVIOUS_RULE_SIZES } from '../public/grammar-config';
+import { LOG_ID, LOG_KINDS, LOG_LIMIT } from '../public/answer-log';
+import { MAX_INTERVAL_DAYS } from '../public/word-reviews';
+import { UNIT_IDS } from '../public/units';
 
 const score = z.number().int().min(0).max(100);
 const counter = z.number().int().min(0).max(1_000_000_000);
@@ -34,6 +37,27 @@ const currentGrammarProgress = grammarProgress.superRefine((entries, context) =>
   }
 });
 const consistent = (data: { correct: number; answered: number }) => data.correct <= data.answered;
+// FSRS card per learned word: [due day, stability, difficulty, last review day, reviews, lapses].
+const wordCard = z.tuple([counter, z.number().positive().max(36_500), z.number().min(1).max(10), counter, counter, counter])
+  .refine(([due, , , last, reps, lapses]) => reps > lapses && last <= due && due - last <= MAX_INTERVAL_DAYS);
+// Review of a passed grammar topic: [due day, step, recent answers as 1s and 0s].
+const grammarReview = z.tuple([counter, z.number().int().min(0).max(GRAMMAR_REVIEW_DAYS.length - 1), z.string().regex(new RegExp(`^[01]{0,${REVIEW_RECENT}}$`))]);
+// One answer: [id, minute, kind, item, correct, detail]; see public/answer-log.js.
+const logEntry = z.tuple([z.string().regex(LOG_ID), counter, z.enum(LOG_KINDS as [string, ...string[]]),
+  z.union([z.number().int().min(0).max(1_000_000), z.string().min(1).max(40)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100_000)])
+  .refine(([, , kind, item, , detail]) => {
+    if (kind === 'w' || kind === 'c') return typeof item === 'number' && wordIds.has(String(item)) && (kind === 'c' || detail <= 6);
+    if (detail !== 0) return false;
+    if (kind === 'd') return item === 0;
+    if (typeof item !== 'string') return false;
+    if (kind === 'u') return UNIT_IDS.includes(item);
+    if (kind === 'x') return ['match', 'order', 'retry'].includes(item);
+    return RULE_IDS.includes(item);
+  });
+const answerLog = z.array(logEntry).max(LOG_LIMIT).refine(entries => new Set(entries.map(entry => entry[0])).size === entries.length);
+// Optional practice scores: [correct, answered, completed rounds] for units and dictation.
+const practiceKey = z.string().refine(key => key === 'dictation' || (key.startsWith('unit:') && UNIT_IDS.includes(key.slice(5))));
+const practiceScore = z.tuple([counter, counter, counter]).refine(([correct, answered]) => correct <= answered);
 // Answers per local calendar day (YYYY-MM-DD); the client keeps the latest 60 days.
 const activityLog = z.record(z.string().regex(/^\d{4}-\d{2}-\d{2}$/), counter)
   .refine(log => Object.keys(log).length <= 60);
@@ -43,11 +67,16 @@ const progressFields = z.object({
   wordMastery: z.record(wordId, score),
   wordCorrectCounts: z.record(wordId, z.number().int().min(0).max(8)).default({}),
   // Spaced checks per learned word: [due day as whole days since 1970, review step].
+  // Version 2 only: upgradeProgress turns these into wordCards.
   wordReviews: z.record(wordId, z.tuple([counter, z.number().int().min(0).max(3)])).optional(),
-  vocabularyVersion: z.union([z.literal(1), z.literal(VOCABULARY_VERSION)]).optional(),
+  wordCards: z.record(wordId, wordCard).optional(),
+  answerLog: answerLog.optional(),
+  practice: z.record(practiceKey, practiceScore).optional(),
+  grammarReviews: z.record(ruleId, grammarReview).optional(),
+  vocabularyVersion: z.union([z.literal(1), z.literal(2), z.literal(VOCABULARY_VERSION)]).optional(),
   knownWordIds: z.array(wordId).max(WORDS.length).refine(ids => new Set(ids).size === ids.length).optional(),
   ruleMastery: z.record(ruleId, score).optional(),
-  grammarVersion: z.union([z.literal(1), z.literal(2), z.literal(GRAMMAR_VERSION)]).optional(),
+  grammarVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(GRAMMAR_VERSION)]).optional(),
   grammarProgress: grammarProgress.optional(),
   streak: counter, sound: z.boolean(), activity: z.array(counter).length(7),
   activityLog: activityLog.optional(),
@@ -57,10 +86,10 @@ const progressFields = z.object({
 // Old stored progress is upgraded on read and persisted with its next save.
 export const progressSchema = progressFields.refine(consistent).transform(upgradeProgress);
 const payloadSchema = z.object({ userId: z.string().uuid(), revision: counter,
-  progress: progressFields.omit({ ruleMastery: true }).extend({
+  progress: progressFields.omit({ ruleMastery: true, wordReviews: true }).extend({
     grammarVersion: z.literal(GRAMMAR_VERSION), grammarProgress: currentGrammarProgress,
     vocabularyVersion: z.literal(VOCABULARY_VERSION),
-  }).refine(consistent),
+  }).refine(consistent).refine(data => Object.keys(data.grammarReviews ?? {}).every(id => data.grammarProgress[id]?.passed)),
 }).strict();
 
 export async function progressGet(db: D1Database, request: Request) {
@@ -78,7 +107,8 @@ export async function progressPost(db: D1Database, request: Request) {
     guardMutation(request);
     const user = await getUser(db, request);
     if (!user) throw new HttpError(401, 'Please sign in to save your progress.');
-    const body = await readJson(request, 131_072);
+    // FSRS cards for every word plus a full answer log fit well inside this.
+    const body = await readJson(request, 524_288);
     const sent = (body as { progress?: { xpVersion?: unknown; grammarVersion?: unknown; vocabularyVersion?: unknown } } | null)?.progress;
     if (sent && typeof sent === 'object' && sent.xpVersion !== XP_VERSION) {
       throw new HttpError(409, 'The XP system has changed. Reload this page before saving progress.');

@@ -1,0 +1,51 @@
+// The answer log: one entry per graded answer, appended as it happens and never edited.
+// Entries older than LOG_DAYS are dropped, and the newest LOG_LIMIT are kept. Each entry has a
+// random ID, so appending or merging the same entry twice has no effect.
+// Entry: [id, minute (whole minutes since 1970), kind, item, correct (1 or 0), detail]
+//  w  vocabulary ladder answer   item: word ID   detail: correct answers before it (a right answer at 5 learns the word)
+//  c  spaced check               item: word ID   detail: whole days since the word's last review
+//  g  grammar assessment         item: rule ID   detail: 0
+//  r  grammar review             item: rule ID   detail: 0
+//  s  grammar self-correction    item: rule ID   detail: 0 (a second try; it never counts)
+//  u  unit exercise              item: unit ID   detail: 0
+//  d  dictation                  item: 0         detail: 0
+//  x  extra practice             item: 'match', 'order' or 'retry'   detail: 0
+// The log starts with this version: no entries exist for answers given before it.
+export const LOG_DAYS = 60;
+export const LOG_LIMIT = 3000;
+export const LOG_KINDS = ['w', 'c', 'g', 'r', 's', 'u', 'd', 'x'];
+export const LOG_ID = /^[0-9a-z]{8}$/;
+
+export function logId(random = Math.random) {
+  let id = '';
+  while (id.length < 8) id += Math.floor(random() * 36).toString(36);
+  return id;
+}
+
+export function logEntry(at, kind, item, correct, detail = 0, id = logId()) {
+  return [id, Math.floor(at / 60_000), kind, item, correct ? 1 : 0, detail];
+}
+
+function trim(entries, now) {
+  const oldest = Math.floor(now / 60_000) - LOG_DAYS * 1440;
+  return entries.filter(entry => entry[1] >= oldest).slice(-LOG_LIMIT);
+}
+
+export function appendLog(log, entry, now = entry[1] * 60_000) {
+  const entries = log || [];
+  return trim(entries.some(existing => existing[0] === entry[0]) ? entries : [...entries, entry], now);
+}
+
+// Union by ID in time order, for when two copies of the same account's answers meet.
+export function mergeLogs(a = [], b = [], now = Date.now()) {
+  const byId = new Map([...a, ...b].map(entry => [entry[0], entry]));
+  return trim([...byId.values()].sort((x, y) => x[1] - y[1] || (x[0] < y[0] ? -1 : 1)), now);
+}
+
+// Entries between two times (inclusive start, exclusive end), optionally of some kinds.
+export function entriesBetween(log, from, to, kinds) {
+  const start = Math.floor(from / 60_000), end = Math.floor(to / 60_000);
+  return (log || []).filter(entry => entry[1] >= start && entry[1] < end && (!kinds || kinds.includes(entry[2])));
+}
+
+export const tally = entries => ({ correct: entries.filter(entry => entry[4]).length, answered: entries.length });

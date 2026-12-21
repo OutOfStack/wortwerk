@@ -1,7 +1,9 @@
 // IDs are permanent progress keys. Never renumber or reuse an ID.
 // Part of speech describes the meaning practised here (e.g. deshalb is an adverb).
 // Version 2 adds spaced checks (wordReviews); older tabs must reload before saving.
-export const VOCABULARY_VERSION = 2;
+// Version 3 schedules checks with FSRS (wordCards), and adds the answer log (answerLog) and
+// scores for optional practice (practice). upgradeProgress in levels.js converts older progress.
+export const VOCABULARY_VERSION = 3;
 export const WORDS = [
   {"id": 0, "de": "der Apfel", "en": "apple", "level": "A1", "topic": "Food", "pos": "noun"},
   {"id": 1, "de": "das Brot", "en": "bread", "level": "A1", "topic": "Food", "pos": "noun"},

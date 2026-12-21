@@ -2,22 +2,27 @@ import { WORDS, VOCABULARY_VERSION } from './vocabulary.js';
 import { RULES } from './grammar.js';
 import { THEORY, genderTip } from './grammar-theory.js';
 import { GRAMMAR_EN } from './grammar-translations.js';
-import { GRAMMAR_VERSION, grammarStatus, recordGrammarAnswer, exerciseDeck } from './grammar-progress.js';
+import { GRAMMAR_VERSION, grammarStatus, recordGrammarAnswer, exerciseDeck, firstReview, recordReviewAnswer, finishReviewSet, reviewStrength, REVIEW_SET } from './grammar-progress.js';
 import { topicIcon } from './topic-icons.js';
+import { pickScene, scenePrompt, SCENES } from './scenes.js';
 import { RANK_TITLES, MAX_LEVEL, xpForLevel, rankTitle, rankMeaning, levelProgress, XP_REWARDS, XP_VERSION, upgradeProgress } from './levels.js';
+import { firstCheck, reviewWord, isRetained, RETAINED_STABILITY, DESIRED_RETENTION } from './word-reviews.js';
+import { LOG_DAYS, logEntry, appendLog, mergeLogs, entriesBetween, tally } from './answer-log.js';
+import { UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence } from './units.js';
 
 
 function ruleTheory(rule){const t=THEORY[rule.id];return `<details class="rule-theory"><summary>Theory &amp; examples<span class="theory-rule-name"> · ${esc(rule.title)}</span></summary><div class="theory-body"><p>${esc(t.explanation)}</p><div class="theory-table" role="region" aria-label="${esc(rule.title)} forms" tabindex="0"><table><thead><tr>${t.headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(row=>`<tr>${row.map((cell,i)=>i===0?`<th scope="row">${esc(cell)}</th>`:`<td lang="de">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${t.tips?`<h4>Shortcuts</h4><ul class="theory-tips">${t.tips.map(tip=>`<li>${esc(tip).replace(/(^|[\s(/])-(?=\p{L})/gu,'$1‑')}</li>`).join('')}</ul>`:''}<h4>Examples</h4><ul class="theory-examples">${t.examples.map(([de,en])=>`<li><strong lang="de">${esc(de)} ${speakButton(de)}</strong><span>${esc(en)}</span></li>`).join('')}</ul><p class="theory-note"><strong>Remember:</strong> ${esc(t.note)}</p></div></details>`}
 
 const WORD_TARGET=6;
 const WORD_ROUND=10;
-// Learned words return as typed checks: 3, 7 and 21 days apart, then every 60 days.
-// A miss brings the check back the next day; passing the 21-day check makes a word known.
-const REVIEW_DAYS=[3,7,21,60],CHECKS_PER_ROUND=5;
+// Learned words return as typed checks scheduled by FSRS (word-reviews.js). Today's practice holds
+// at most ACTIVE_LIMIT words that are started but not learned, so new words wait until earlier ones
+// are learned. Due checks come first, up to CHECK_SLOTS when other words are waiting.
+const ACTIVE_LIMIT=15,CHECK_SLOTS=7,GRAMMAR_IN_ROUND=3;
 // A grammar visit is a short set; the topic's full round continues on the next visit.
 const GRAMMAR_SET=10;
 const ACTIVITY_DAYS=60;
-const defaultState={xp:0,xpVersion:XP_VERSION,answered:0,correct:0,wordMastery:{},wordCorrectCounts:{},wordReviews:{},vocabularyVersion:VOCABULARY_VERSION,knownWordIds:[],grammarVersion:GRAMMAR_VERSION,grammarProgress:{},streak:1,sound:true,activity:[0,0,0,0,0,0,0],activityLog:{}};
+const defaultState={xp:0,xpVersion:XP_VERSION,answered:0,correct:0,wordMastery:{},wordCorrectCounts:{},wordCards:{},vocabularyVersion:VOCABULARY_VERSION,knownWordIds:[],grammarVersion:GRAMMAR_VERSION,grammarProgress:{},grammarReviews:{},answerLog:[],practice:{},streak:1,sound:true,activity:[0,0,0,0,0,0,0],activityLog:{}};
 let state=structuredClone(defaultState);
 let currentView='today', session=null;
 const $=s=>document.querySelector(s), content=$('#content');
@@ -138,10 +143,12 @@ function showConflict(prefix=''){
   resolve('Use account progress','Use the progress saved in your account and discard the unsent progress on this device? Download the local copy first if you want to keep it.',data=>{
     // Other unsent copies from closed tabs would raise the same conflict again on the next launch.
     forgetDraft(draft);draft=null;dirty=false;draftSaved=false;dropOtherDrafts();
-    loadSavedProgress(data);go(currentView);
+    clearSession();loadSavedProgress(data);go(currentView);
   });
   resolve('Keep this device’s progress','Replace the progress saved in your account with the progress on this device? The account’s newer progress will be lost.',async data=>{
     // The other copies go once this one is saved, which may only happen after a Retry or reconnect.
+    // Answers logged on either copy really happened; entry IDs make merging them safe to repeat.
+    if(data.progress?.answerLog)state.answerLog=mergeLogs(state.answerLog,data.progress.answerLog);
     revision=data.revision;keepChosen=true;keepDraft();
     await flushProgress();
   });
@@ -169,7 +176,8 @@ function flushProgress(){
       const payload={userId:account.id,revision,progress:structuredClone(state)};
       noteSend(payload.progress);keepDraft();
       try{
-        const response=await fetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),keepalive:true}).catch(()=>null);
+        const body=JSON.stringify(payload);
+        const response=await fetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body,keepalive:new TextEncoder().encode(body).length<=65536}).catch(()=>null);
         if(!response){syncNotice(OFFLINE+' Your unsaved progress is '+draftLocation(),true);return false}
         const result=await response.json();
         if(!response.ok){
@@ -227,18 +235,20 @@ const speech=window.speechSynthesis&&window.SpeechSynthesisUtterance?window.spee
 let germanVoice=null;
 function loadVoices(){
  if(!speech)return;
+ const hadVoice=canDictate();
  const voices=speech.getVoices(),german=voices.filter(voice=>/^de([-_]|$)/i.test(voice.lang));
  // Online and "natural" voices usually sound better than the basic local ones.
  germanVoice=german.find(voice=>/de[-_]DE/i.test(voice.lang)&&/natural|online|google/i.test(voice.name))||german.find(voice=>/de[-_]DE/i.test(voice.lang))||german[0]||null;
  document.documentElement?.classList.toggle('no-speech',voices.length>0&&!germanVoice);
+ if(hadVoice!==canDictate()&&ready&&currentView==='today'&&!session)renderToday();
 }
-function speak(text){
+function speak(text,rate=0.9){
  if(!speech||!text)return;
  speech.cancel();
  const utterance=new window.SpeechSynthesisUtterance(text);
  utterance.lang=germanVoice?.lang||'de-DE';
  if(germanVoice)utterance.voice=germanVoice;
- utterance.rate=0.9;
+ utterance.rate=rate;
  speech.speak(utterance);
 }
 // Lucide volume icons (ISC licence), drawn with currentColor like the rest of the UI.
@@ -311,55 +321,160 @@ function rankOverview(){
  const next=rank.maxed?`<p>Top level reached · ${rank.xp.toLocaleString('en')} total XP</p><progress class="rank-meter" value="1" max="1" aria-label="Top level reached"></progress>`:`<p>${rank.remaining.toLocaleString('en')} XP to <strong>Level ${rank.level+1} · ${esc(rank.nextTitle)}</strong></p><progress class="rank-meter" value="${rank.earned}" max="${rank.required}" aria-label="Progress to the next level"></progress><p class="rank-caption">${rank.earned.toLocaleString('en')} / ${rank.required.toLocaleString('en')} XP toward the next level · ${rank.xp.toLocaleString('en')} total XP</p>`;
  return `<section class="rank-card" aria-label="Practice rank"><span class="eyebrow">Practice rank · Level ${rank.level}</span><h2>${esc(rank.title)} <small class="rank-meaning">${esc(rankMeaning(rank.level))}</small></h2>${next}<details class="rank-ladder"><summary>All ranks &amp; XP requirements</summary><ol>${RANK_TITLES.map((title,index)=>`<li class="${index+1===rank.level?'current':index+1<rank.level?'earned':''}" ${index+1===rank.level?'aria-current="step"':''}><span>Level ${index+1} · ${esc(title)} <small lang="en">${esc(rankMeaning(index+1))}</small></span><strong>${xpForLevel(index+1).toLocaleString('en')} XP</strong></li>`).join('')}</ol><p class="meta">How XP and levels work: see <button class="link" data-view-link="help">Help</button>.</p></details></section>`;
 }
-function go(view){if(!ready)return;session=null;speech?.cancel();currentView=view;document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));({today:renderToday,words:renderWords,grammar:renderGrammar,progress:renderProgress,help:renderHelp}[view]||renderToday)();window.scrollTo?.(0,0)}
-// Revisit familiar words, then introduce A1 words before moving on to A2.
-// Due spaced checks come first, oldest first.
-function guidedWords(){
- const checks=WORDS.filter(isCheckDue).sort((a,b)=>state.wordReviews[a.id][0]-state.wordReviews[b.id][0]).slice(0,CHECKS_PER_ROUND),room=WORD_ROUND-checks.length;
- const pending=pendingWords(WORDS);
- const reviews=shuffle(pending.filter(wasPractised));
- const fresh=shuffle(pending.filter(word=>!wasPractised(word))).sort((a,b)=>a.level.localeCompare(b.level));
- return [...checks,...[...reviews.slice(0,Math.floor(room/2)),...fresh,...reviews.slice(Math.floor(room/2))].slice(0,room)];
-}
-function startGuidedRound(){
- const items=guidedWords();
- if(items.length)startWordRound(items,WORDS,{guided:true});
- else startRule(nextRule().id);
-}
+function go(view){if(!ready)return;session=null;speech?.cancel();currentView=view;document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#helpBtn')?.classList?.toggle('active',view==='help');({today:renderToday,words:renderWords,grammar:renderGrammar,progress:renderProgress,help:renderHelp}[view]||renderToday)();window.scrollTo?.(0,0)}
+const plural=(count,one,many=one+'s')=>`${count} ${count===1?one:many}`;
+// Every graded answer joins the answer log (answer-log.js); nothing is logged retroactively.
+function logAnswer(kind,item,ok,detail=0){state.answerLog=appendLog(state.answerLog,logEntry(Date.now(),kind,item,ok,detail))}
+// The latest logged vocabulary answer per word.
+function lastWordAnswers(){const last=new Map();for(const entry of state.answerLog||[])if(entry[2]==='w'||entry[2]==='c')last.set(entry[3],entry);return last}
 function wasPractised(word){return wordCorrect(word)>0||Object.hasOwn(state.wordMastery,word.id)}
+// Started but not learned or set aside: the words today's practice is working on.
+function activeWords(){return WORDS.filter(word=>wasPractised(word)&&!isWordLearned(word)&&!isWordKnown(word))}
+function dueChecks(){return WORDS.filter(isCheckDue).sort((a,b)=>state.wordCards[a.id][0]-state.wordCards[b.id][0]||a.id-b.id)}
+// Today's round is planned once, so its description matches the round exactly. Due checks come first,
+// oldest first. Active words follow: last answered wrong first, then the ones seen longest ago, so a
+// backlog from topic rounds is worked through without losing anything. New words (A1 before A2) only
+// fill the room left while fewer than ACTIVE_LIMIT words are active. A few grammar items close it.
+function planRound(){
+ const due=dueChecks(),active=activeWords(),last=lastWordAnswers();
+ const seen=word=>last.get(word.id)?.[1]??0,missed=word=>last.get(word.id)?.[4]===0;
+ const intake=Math.max(0,ACTIVE_LIMIT-active.length);
+ const fresh=intake?shuffle(pendingWords(WORDS).filter(word=>!wasPractised(word))).sort((a,b)=>a.level.localeCompare(b.level)):[];
+ const checks=due.slice(0,active.length||fresh.length?CHECK_SLOTS:WORD_ROUND);
+ let room=WORD_ROUND-checks.length;
+ const practise=[...active].sort((a,b)=>Number(missed(b))-Number(missed(a))||seen(a)-seen(b)||a.id-b.id).slice(0,room);
+ room-=practise.length;
+ return {checks,practise,fresh:fresh.slice(0,Math.min(room,intake)),grammar:grammarPart(),waiting:due.slice(checks.length),active:active.length,intake};
+}
+function guidedWords(plan=planRound()){return [...plan.checks,...plan.practise,...plan.fresh]}
+function roundItems(plan){const half=Math.floor(plan.practise.length/2);return [...plan.checks,...plan.practise.slice(0,half),...plan.fresh,...plan.practise.slice(half),...(plan.grammar?.items||[])]}
+// Grammar in today's round: a due review of a passed topic first. Otherwise the next exercises of the
+// topic in progress, which count toward its assessment exactly as in topic practice.
+function grammarPart(){
+ const today=dayNumber(),reviews=state.grammarReviews||{};
+ const due=RULES.filter(rule=>ruleStatus(rule.id).passed&&reviews[rule.id]&&reviews[rule.id][0]<=today).sort((a,b)=>reviews[a.id][0]-reviews[b.id][0]);
+ if(due.length)return {rule:due[0],review:true,items:reviewItems(due[0])};
+ const rule=currentRule();
+ return rule?{rule,review:false,items:Array.from({length:GRAMMAR_IN_ROUND},()=>({rule,assess:true}))}:null;
+}
+// Review exercises come from the whole bank, so they are rarely the ones from the last round.
+function reviewItems(rule){return shuffle([...rule.qs,...(rule.extra||[])]).slice(0,REVIEW_SET).map(q=>({rule,q,review:true}))}
+// The unpassed topic answered most recently, else the next unpassed one in order.
+function currentRule(){
+ const recent=[...(state.answerLog||[])].reverse().find(entry=>entry[2]==='g'&&RULES.some(rule=>rule.id===entry[3])&&!ruleStatus(entry[3]).passed);
+ return RULES.find(rule=>rule.id===recent?.[3])||RULES.find(rule=>ruleStatus(rule.id).attempts&&!ruleStatus(rule.id).passed)||RULES.find(rule=>!ruleStatus(rule.id).passed)||null;
+}
+function startGuidedRound(plan=planRound()){
+ const items=roundItems(plan);
+ if(!items.length)return startRule(nextRule().id);
+ beginSession({type:'guided',guided:true,pool:WORDS,items,index:0,roundCorrect:0,roundAnswered:0,answered:0,skipped:0,missed:[],missedItems:[],reviewAnswers:{}});
+}
+function beginSession(next){session=next;speech?.cancel();renderCurrent()}
+function renderCurrent(){({words:renderWordQuestion,order:renderOrderQuestion,match:renderMatchBoard,unit:renderUnitQuestion,dictation:renderDictation,guided:renderGuidedItem}[session.type]||renderRuleQuestion)()}
+function renderGuidedItem(){if(session.index>=session.items.length)return finishSession();return session.items[session.index].rule?renderRuleQuestion():renderWordQuestion()}
+// Rounds are what a question belongs to; the word or grammar item decides how it is graded.
+function itemKind(){return session.type==='guided'?(session.current?.word?'words':'grammar'):session.type}
+function exitSession(){go(session.guided||['unit','dictation'].includes(session.type)?'today':['words','match'].includes(session.type)?'words':'grammar')}
+
+// The current round is kept on this device under the account it belongs to, so a reload, an offline
+// restart or Exit can resume it. Answers are saved as they are given; a resumed round starts after the
+// last answered question, so nothing is counted twice. Finishing a round forgets it.
+const SESSION_DAYS=3;
+const sessionKey=()=>`wortwerk-session:${account?.id||'guest'}`;
+const WORD_BY_ID=new Map(WORDS.map(word=>[word.id,word]));
+function remaining(round,index=round.index){
+ return Math.min(round.items.length-index,round.limit?round.limit-round.answered:Infinity);
+}
+function persistSession(index=session?.index){
+ if(!session||session.type==='match')return;
+ if(remaining(session,index)<=0||(session.type==='grammar'&&session.justPassed))return clearSession();
+ const pack=(key,value)=>value===WORDS?'$all':value&&typeof value==='object'&&!Array.isArray(value)?WORD_BY_ID.get(value.id)===value?{$w:value.id}:RULES.includes(value)?{$r:value.id}:UNITS.includes(value)?{$u:value.id}:value:value;
+ try{localStorage.setItem(sessionKey(),JSON.stringify({...session,index,current:undefined,locked:undefined,prompt:undefined,justPassed:undefined,savedAt:Date.now()},pack))}catch{/* Resuming is a convenience. */}
+}
+function clearSession(){try{localStorage.removeItem(sessionKey())}catch{/* Nothing saved. */}}
+function savedSession(){
+ try{
+  const raw=localStorage.getItem(sessionKey());if(!raw)return null;
+  const unpack=(key,value)=>value==='$all'?WORDS:value&&typeof value==='object'&&!Array.isArray(value)?'$w' in value?WORD_BY_ID.get(value.$w)??null:'$r' in value?RULES.find(rule=>rule.id===value.$r)??null:'$u' in value?UNITS.find(unit=>unit.id===value.$u)??null:value:value;
+  const saved=JSON.parse(raw,unpack);
+  const intact=item=>item&&(!item.rule||item.rule.id)&&(!('word' in item)||item.word);
+  if(!saved||!Array.isArray(saved.items)||!saved.items.every(intact)||!Number.isInteger(saved.index)||saved.index<0||!(remaining(saved)>0)||!Number.isFinite(saved.savedAt)||Date.now()-saved.savedAt>SESSION_DAYS*86400000)return null;
+  if(saved.type==='grammar'&&!saved.rule||saved.type==='unit'&&!saved.unit)return null;
+  if(saved.type==='dictation'&&!canDictate())return null;
+  if(saved.items.some(item=>item.review&&!ruleStatus(item.rule.id).passed))return null;
+  return saved;
+ }catch{return null}
+}
+function sessionTitle(saved){return saved.retry?'Mistake retry':saved.type==='guided'?'Today’s practice':saved.type==='grammar'?saved.rule.title:saved.type==='unit'?saved.unit.title:saved.type==='dictation'?'Listening':saved.type==='order'?'Word order':'Vocabulary round'}
+function resumeSession(){
+ const saved=savedSession();if(!saved)return renderToday();
+ // A topic resumes at its saved deck position, which other devices may have moved on.
+ if(saved.type==='grammar'&&!saved.retry){const progress=ruleStatus(saved.rule.id);saved.cycle=Math.floor(progress.attempts/progress.size);saved.items=exerciseDeck(saved.rule,saved.cycle);saved.index=progress.next}
+ beginSession(saved);
+}
 // Whole days since the last practice before today, or 0 when there is none.
 function daysAway(){
  const last=Object.keys(state.activityLog||{}).filter(day=>day<dayKey()&&state.activityLog[day]).sort().pop();
  return last?Math.round((daysAgo(0)-new Date(`${last}T12:00:00`))/86400000):0;
 }
-// Today leads with what is due; lifetime totals live on Progress.
+function planParts(plan){
+ const grammar=plan.grammar;
+ return [plan.checks.length&&plural(plan.checks.length,'due check'),plan.practise.length&&plural(plan.practise.length,'word in progress','words in progress'),plan.fresh.length&&plural(plan.fresh.length,`new ${plan.fresh.every(word=>word.level==='A1')?'A1 ':''}word`),grammar&&`${plural(grammar.items.length,grammar.review?'grammar review':'grammar exercise')} · ${grammar.rule.title}`].filter(Boolean);
+}
+function overdue(word){const days=dayNumber()-state.wordCards[word.id][0];return days>1?`${days} days overdue`:days===1?'due yesterday':'due today'}
+// The due queue in full: which checks this round takes and which wait for the next one.
+function dueList(plan){
+ const total=plan.checks.length+plan.waiting.length;
+ if(!total)return '';
+ const row=word=>`<li>${esc(word.en)} <span>${overdue(word)}</span></li>`;
+ return `<details class="rule-theory due-list"><summary>${plural(total,'check')} due${plan.waiting.length?` · ${plan.checks.length} in this round, ${plan.waiting.length} later`:''}</summary><p class="meta">Checks come back when FSRS expects your recall to drop to ${Math.round(DESIRED_RETENTION*100)}%. Oldest first.</p><ul class="due-words">${plan.checks.map(row).join('')}${plan.waiting.length?`<li class="due-later">Later</li>${plan.waiting.slice(0,30).map(row).join('')}${plan.waiting.length>30?`<li class="due-later">and ${plan.waiting.length-30} more</li>`:''}`:''}</ul></details>`;
+}
+function practiceRecord(key){const [correct,answered,rounds]=state.practice?.[key]||[0,0,0];return rounds?`${plural(rounds,'round')} · ${correct} of ${answered} right`:'Not tried yet'}
+function canDictate(){return Boolean(germanVoice)}
+// Today leads with one planned round; everything else is labelled optional. Lifetime totals live on Progress.
 function renderToday(){
- const today=answersOn(daysAgo(0)),streak=currentStreak(),items=guidedWords(),rule=nextRule(),progress=ruleStatus(rule.id),away=today?0:daysAway();
- const checks=items.filter(isCheckDue).length,reviews=items.filter(word=>wasPractised(word)&&!isCheckDue(word)).length,newWords=items.filter(word=>!wasPractised(word));
- const plan=items.length?[checks?`${checks} spaced check${checks===1?'':'s'}`:'',reviews?`${reviews} practised word${reviews===1?'':'s'}`:'',newWords.length?`${newWords.length} new ${newWords.every(word=>word.level==='A1')?'A1 ':''}words`:'','a few minutes'].filter(Boolean):[`Continue ${rule.title}`,'your place is saved'];
- const title=checks?`${checks} word${checks===1?' is':'s are'} due for a check.`:items.length?'Your next small win.':'Keep your German growing.';
- content.innerHTML=`<section class="page"><span class="eyebrow">Your German workshop</span><h1>${away>=2?'Willkommen zurück.':'Guten Tag.'}</h1><p class="intro">${away>=2?`Your last practice was ${away} days ago. Pick up where you left off.`:'A little German, a little more confidence. Let’s take the next step.'}</p>
- <section class="guided-practice" aria-labelledby="guidedTitle"><div><span class="eyebrow">Picked for you</span><h2 id="guidedTitle">${title}</h2>${checks?`<p>Words you learned come back after ${REVIEW_DAYS[0]}, ${REVIEW_DAYS[1]} and ${REVIEW_DAYS[2]} days, so they stay learned.</p>`:''}<ul class="plan-chips">${plan.map(part=>`<li>${esc(part)}</li>`).join('')}</ul></div><button class="primary" id="guidedStart">${items.length?'Start guided practice':'Continue grammar'} <span aria-hidden="true">→</span></button></section>
- <div class="section-head"><div><span class="eyebrow">Explore</span><h2>Choose your practice</h2></div><p>${today?`${today} answer${today===1?'':'s'} today · ${streak}-day streak`:streak?`Practise today to keep your ${streak}-day streak`:'Answer once today to start a streak'}</p></div><div class="lesson-grid"><button class="lesson-card" data-start="words"><span class="lesson-icon">Aa</span><span><h3>Mixed vocabulary</h3><p>Meaning, recall, spelling and articles · ${WORD_ROUND} words</p></span><span class="score">→</span></button><button class="lesson-card" data-start="match"><span class="lesson-icon">⇄</span><span><h3>Match pairs</h3><p>Pair German words with their meanings · quick review</p></span><span class="score">→</span></button><button class="lesson-card" data-start="order"><span class="lesson-icon">¶</span><span><h3>Word order</h3><p>Put the words of a sentence in the right order · 8 sentences</p></span><span class="score">→</span></button><button class="lesson-card" data-rule="${rule.id}"><span class="lesson-icon">§</span><span><h3>${rule.title}</h3><p>${rule.desc}</p><p>${progress.passed?'Passed':progress.answered?`${progress.answered}/${progress.size} first-round answers`:'Ready to start'}</p></span><span class="score" aria-hidden="true">→</span></button></div>${state.answered?'':'<div class="mastery-note"><strong>New here?</strong> Scores, XP, levels and streaks are explained in <button class="link" data-view-link="help">Help</button>.</div>'}</section>`;
- $('#guidedStart').onclick=()=>items.length?startWordRound(items,WORDS,{guided:true}):startRule(rule.id);
+ const plan=planRound(),items=roundItems(plan),saved=savedSession(),answeredToday=answersOn(daysAgo(0)),streak=currentStreak(),away=answeredToday?0:daysAway();
+ const rule=currentRule(),progress=rule&&ruleStatus(rule.id),words=guidedWords(plan).length,minutes=Math.max(2,Math.round(items.length/3));
+ const title=items.length?`${plural(items.length,'item')}, about ${minutes} minutes.`:'Everything is learned for now.';
+ const capNote=!plan.intake&&words?`<p>New words wait while ${plan.active} words are in progress.</p>`:'';
+ const resume=saved?`<div class="today-actions"><button class="primary" id="resumeRound">Resume ${esc(sessionTitle(saved))} · ${remaining(saved)} left</button></div><p class="meta">One round is saved for three days. Starting another replaces it, but keeps your answers.</p>`:'';
+ const grammarAction=rule?`<button class="secondary" data-rule="${rule.id}">${progress.attempts?'Continue':'Start'} ${esc(rule.title)} · ${progress.answered}/${progress.size}</button>`:'';
+ const optional=(icon,start,heading,text)=>`<button class="lesson-card" data-start="${start}"><span class="lesson-icon">${icon}</span><span><h3>${heading}</h3><p>${text}</p></span><span class="score" aria-hidden="true">→</span></button>`;
+ const listen=canDictate()?optional('♪','dictation','Listening','Hear familiar words and short sentences, then type them · 8 items'):`<div class="lesson-card disabled" aria-disabled="true"><span class="lesson-icon">♪</span><span><h3>Listening</h3><p>Needs a German voice on this device. Check your system’s speech settings.</p></span></div>`;
+ content.innerHTML=`<section class="page"><span class="eyebrow">Your German workshop</span><h1>${away>=2?'Willkommen zurück.':'Guten Tag.'}</h1><p class="intro">${away>=2?`Your last practice was ${away} days ago. Today’s round starts with what’s due.`:answeredToday?`${plural(answeredToday,'answer')} today. ${streak?`${streak}-day streak.`:''}`:'One short round keeps words and grammar moving.'}</p>
+ ${resume}
+ <section class="guided-practice" aria-labelledby="guidedTitle"><div><span class="eyebrow">Today’s practice</span><h2 id="guidedTitle">${title}</h2>${items.length?`<ul class="plan-chips">${planParts(plan).map(part=>`<li>${esc(part)}</li>`).join('')}</ul>`:'<p>No checks are due and no words are waiting. Practise grammar, a unit or listening below.</p>'}${capNote}</div>${items.length?'<button class="primary" id="guidedStart">Start today’s practice <span aria-hidden="true">→</span></button>':''}</section>
+ ${dueList(plan)}${grammarAction?`<div class="today-actions">${grammarAction}</div>`:''}
+ <div class="section-head"><div><span class="eyebrow">Optional</span><h2>Use your German</h2></div><p>Everyday units · they don’t change word or grammar scores</p></div><div class="lesson-grid">${UNITS.map(unit=>`<button class="lesson-card" data-unit="${unit.id}"><span class="lesson-icon topic-icon">${topicIcon(unit.icon)}</span><span><h3>${esc(unit.title)}</h3><p>${esc(unit.can)} · ${practiceRecord('unit:'+unit.id)}</p></span><span class="score" aria-hidden="true">→</span></button>`).join('')}</div>
+ <div class="section-head"><div><span class="eyebrow">Optional</span><h2>More practice</h2></div></div><div class="lesson-grid">${listen}${optional('Aa','words','Mixed vocabulary',`Any words not yet learned · ${WORD_ROUND} words · counts toward learning`)}${optional('⇄','match','Match pairs','Pair words you’ve met with their meanings · no effect on learning')}${optional('¶','order','Word order','Build sentences from topics you know · no effect on topic scores')}</div>${state.answered?'':'<div class="mastery-note"><strong>New here?</strong> How rounds, checks and scores work is explained in <button class="link" data-view-link="help">Help</button>.</div>'}</section>`;
+ if(items.length)$('#guidedStart').onclick=()=>startGuidedRound(plan);
+ if(saved)$('#resumeRound').onclick=resumeSession;
  bindLessonButtons();
 }
 function renderHelp(){
  const levelRows=[2,5,10,15,20,25,MAX_LEVEL].map(level=>`<tr><th scope="row">Level ${level} · ${esc(rankTitle(level))}</th><td>${xpForLevel(level).toLocaleString('en')} XP</td></tr>`).join('');
  const card=(title,body)=>`<section class="help-card"><h2>${title}</h2>${body}</section>`;
- content.innerHTML=`<section class="page"><span class="eyebrow">Help</span><h1>How Wortwerk works.</h1><div class="help-grid">
-${card('XP',`<table class="help-table"><tbody><tr><th scope="row">Choosing an option or building from letters</th><td>${XP_REWARDS.choice} XP</td></tr><tr><th scope="row">Typing the answer</th><td>${XP_REWARDS.typed} XP</td></tr><tr><th scope="row">Typing it with one slipped letter</th><td>${XP_REWARDS.choice} XP</td></tr><tr><th scope="row">Learning a word</th><td>+${XP_REWARDS.wordLearned} XP</td></tr><tr><th scope="row">Passing a grammar topic</th><td>+${XP_REWARDS.rulePassed} XP</td></tr><tr><th scope="row">Wrong answers and “I know this”</th><td>0 XP</td></tr></tbody></table><p>Every correct answer counts, including grammar topics you have already passed.</p>`)}
-${card('Levels &amp; ranks',`<p>Level 2 takes 30 XP. Each further level takes 40% more XP than the previous step. Ranks climb through nine materials, from Holz (wood) to Diamant (diamond), three steps each.</p><table class="help-table"><tbody>${levelRows}</tbody></table><p>Level ${MAX_LEVEL} is the top level. XP keeps counting after that. Ranks measure practice, not your German level. The full ladder is on <button class="link" data-view-link="progress">Progress</button>.</p>`)}
-${card('Vocabulary',`<p>Rounds have ${WORD_ROUND} words. A word is learned after ${WORD_TARGET} correct answers, which cycle through: choosing the English meaning, choosing the German word, building it from letters, typing the German and, for nouns, choosing the article.</p><p><strong>Spaced checks</strong> bring learned words back as typing questions after ${REVIEW_DAYS[0]}, ${REVIEW_DAYS[1]} and ${REVIEW_DAYS[2]} days, then every ${REVIEW_DAYS[3]} days. A miss brings the check back the next day. A word that passes its ${REVIEW_DAYS[2]}-day check counts as known. Guided practice starts with up to ${CHECKS_PER_ROUND} due checks.</p><p><strong>Match pairs</strong> reviews words you have already met, five pairs per board. Each correct pair earns XP but does not count toward learning the word.</p><p>“I know this” hides a word without XP. Bring it back from Progress.</p>`)}
-${card('Grammar',`<p>Each topic has a round of 20–80 exercises, practised in sets of 10; your place is saved between sets. Scores show how many you got right, how many you have answered and how many a round has. Pass by reaching the topic’s required number of correct answers across a full round. A passed topic stays passed.</p><p>Later rounds shuffle in new sentences. Switch between <strong>Choose</strong> and <strong>Type</strong> during practice. With two gaps, “—” leaves a gap empty.</p><p><strong>Word order</strong> builds whole sentences from shuffled words, taken from A1 topics and any topic you have started. It earns XP and leaves topic scores unchanged.</p>`)}
-${card('Mistake retries',`<p>After a round, choose <strong>Practise mistakes again</strong> to retry only the items you missed. You can repeat this until you feel confident. Correct retries earn normal XP. Vocabulary retries count toward learning the word; grammar retries are extra practice and leave your topic assessment and saved place unchanged.</p>`)}
-${card('Typing',`<p>Capitalization is flexible. You can type ä, ö, ü as ae, oe, ue and ß as ss. In vocabulary the article is optional; in grammar it counts.</p><p>In vocabulary, one slipped letter in a word of five or more letters still counts and shows the right spelling, unless it is in the last two letters or spells another word. Grammar answers must be exact.</p>`)}
-${card('Keyboard',`<p><kbd>1</kbd>–<kbd>9</kbd> choose an answer · <kbd>Enter</kbd> continues. When building words, type letters and use <kbd>Backspace</kbd> to undo.</p>`)}
-${card('Translation',`<p>After every grammar answer, you see what the German means in English.</p>`)}
-${card('Pronunciation',`<p>The speaker button next to German text reads it aloud with your browser’s German voice. The speaker in the top bar turns automatic read-aloud after each answer on or off. Voice quality depends on your device.</p>`)}
-${card('Streaks &amp; saving',`<p>Your streak counts consecutive days with at least one answer, by your device’s calendar. One missed day a week is forgiven if you practise the next day; missing more restarts it.</p><p>Guest progress stays on this device. Sign in to keep it in your account and use it on other devices. If your account has newer progress, your unsent copy stays on this device instead of overwriting it.</p>`)}
+ const typed=grammarInput()==='type';
+ content.innerHTML=`<section class="page"><span class="eyebrow">Help &amp; settings</span><h1>How Wortwerk works.</h1>
+<section class="settings" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2><div class="setting-row"><span><strong>Read German aloud after each answer</strong><small>${speech?'Uses your device’s German voice.':'This browser has no speech voice.'}</small></span><button class="filter${state.sound?' active':''}" id="soundSetting" aria-pressed="${Boolean(state.sound)}"${speech?'':' disabled'}>${state.sound?'On':'Off'}</button></div><div class="setting-row"><span><strong>Grammar answers</strong><small>You can also switch during practice.</small></span><span class="input-toggle" role="group" aria-label="Default grammar answer mode"><button class="filter${typed?'':' active'}" data-default-input="choice" aria-pressed="${!typed}">Choose</button><button class="filter${typed?' active':''}" data-default-input="type" aria-pressed="${typed}">Type</button></span></div><p class="meta">${account?'Progress is saved to your account.':'Progress is saved on this device. <a href="/sign-in">Sign in</a> to use it on other devices.'} The colour theme button is in the top bar.</p></section>
+<div class="help-grid">
+${card('Today’s practice',`<p>One round of about ${WORD_ROUND} words and ${GRAMMAR_IN_ROUND} grammar items. Due checks come first, oldest first. Then come words you’ve started, beginning with the ones you last got wrong. New words only join while fewer than ${ACTIVE_LIMIT} words are in progress, so each word comes back often enough to be learned. The grammar is a review of a passed topic when one is due, otherwise the next exercises of the topic you’re working on.</p><p>Today shows exactly what the round holds, and which due checks wait for the next round. You can resume one unfinished round on this device for three days. Match pairs always starts fresh and leaves your saved round in place.</p>`)}
+${card('Vocabulary',`<p>A word is learned after ${WORD_TARGET} correct answers, one per step: 1 choose the English meaning, 2 choose the German word, 3 build it from letters, 4 and 5 type it from memory, 6 choose the article (other words: build it again).</p><p><strong>Spaced checks</strong> bring learned words back as typing questions. They are scheduled with FSRS, which estimates when your recall drops to ${Math.round(DESIRED_RETENTION*100)}%: a right answer pushes the next check further out, a wrong one brings it back within days. A word counts as <strong>retained</strong> once FSRS expects it to last ${RETAINED_STABILITY} days.</p><p><strong>Mixed vocabulary</strong> and topic rounds practise any unlearned words and count toward learning. <strong>Match pairs</strong> is extra practice and doesn’t. “I know this” sets a word aside without XP; bring it back from Progress.</p>`)}
+${card('Grammar',`<p>Each topic has a round of 20–80 exercises, practised in sets of 10; your place is saved between sets. Pass by reaching the topic’s required number of correct answers across a full round. <strong>A passed topic stays passed.</strong></p><p>Passed topics come back for short reviews: a week later, then at longer gaps while you get at least two of three right. Reviews have their own record (“4 of 5 recent reviews right”) and never change the topic score.</p><p>A wrong <strong>typed</strong> answer gets one more try with a hint before the answer is shown. Only the first try counts toward the topic score and XP.</p>`)}
+${card('Units &amp; listening',`<p><strong>Units</strong> put words and grammar to use in everyday situations: recall a few words, fill gaps in context, write short sentences from English, then answer in a short scripted conversation. Other correct ways of saying something are accepted, and you see the model answer afterwards.</p><p><strong>Listening</strong> reads familiar words and short sentences aloud for you to type. It needs a German voice on your device. Nothing is shown before you answer.</p><p>Each answer earns XP when correct. Only completed rounds count toward the separate unit and listening scores. They never change word steps, checks or topic scores.</p>`)}
+${card('Mistakes &amp; retries',`<p>After a wrong answer, the feedback says what went wrong: a wrong article, ending, umlaut, or another word. After a round, your mistakes come first, with <strong>Practise mistakes again</strong>. Vocabulary retries count toward learning the word; grammar retries are extra practice and leave your topic score and place unchanged.</p>`)}
+${card('Typing',`<p>Capitals and final punctuation don’t matter, and ß can be typed as ss. ä, ö and ü can be typed as ae, oe and ue. In vocabulary a plain a, o or u is also forgiven; in grammar, units and listening it isn’t, because Apfel and Äpfel are different forms.</p><p>In vocabulary the article is optional, but if you type one it must be right. One slipped letter in a word of five or more letters still counts, unless it is in the last two letters, spells another word or comes with a wrong article. Where two German words share a meaning, such as <span lang="de">die Fahrkarte</span> and <span lang="de">das Ticket</span>, either is accepted and the card shows which one it practises.</p>`)}
+${card('Progress &amp; your answer log',`<p>Progress counts words in progress, retained words and how often you get delayed checks right first time, and lists what needs attention. Weekly figures come from your answer log, which records each answer from when this version started. Nothing is filled in for earlier answers. The log keeps ${LOG_DAYS} days and travels with your progress: guest answers stay on this device, account answers stay with that account.</p>`)}
+${card('Conversation practice',`<p>When a vocabulary round or unit fits an everyday situation, the round summary suggests a short role-play with a goal. <strong>Copy practice prompt</strong> gives you instructions to paste into a text or voice chat with an AI assistant. Wortwerk doesn’t see the chat, so it earns no XP and leaves your scores unchanged.</p>`)}
+${card('XP',`<table class="help-table"><tbody><tr><th scope="row">Choosing an option or building from letters</th><td>${XP_REWARDS.choice} XP</td></tr><tr><th scope="row">Typing the answer</th><td>${XP_REWARDS.typed} XP</td></tr><tr><th scope="row">Typing it with one slipped letter</th><td>${XP_REWARDS.choice} XP</td></tr><tr><th scope="row">Learning a word</th><td>+${XP_REWARDS.wordLearned} XP</td></tr><tr><th scope="row">Passing a grammar topic</th><td>+${XP_REWARDS.rulePassed} XP</td></tr><tr><th scope="row">Wrong answers, second tries and “I know this”</th><td>0 XP</td></tr></tbody></table>`)}
+${card('Levels &amp; ranks',`<p>Level 2 takes 30 XP. Each further level takes 40% more XP than the previous step. Ranks climb through nine materials, from Holz (wood) to Diamant (diamond), three steps each.</p><table class="help-table"><tbody>${levelRows}</tbody></table><p>Level ${MAX_LEVEL} is the top level. XP keeps counting after that. Ranks measure practice, not your German level.</p>`)}
+${card('Keyboard &amp; sound',`<p><kbd>1</kbd>–<kbd>9</kbd> choose an answer · <kbd>Enter</kbd> continues. When building words, type letters and use <kbd>Backspace</kbd> to undo.</p><p>The speaker next to German text reads it aloud. During practice, the speaker beside the round meter turns automatic read-aloud on or off.</p>`)}
+${card('Streaks &amp; saving',`<p>Your streak counts consecutive days with at least one answer, by your device’s calendar. One missed day a week is forgiven if you practise the next day.</p><p>If your account has newer progress, your unsent copy stays on this device instead of overwriting it.</p>`)}
 </div></section>`;
+ if(speech)$('#soundSetting').onclick=()=>{toggleSound();renderHelp()};
+ document.querySelectorAll('[data-default-input]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('wortwerk-grammar-input',b.dataset.defaultInput)}catch{/* Applies to this visit only. */}renderHelp()});
 }
+function toggleSound(){state.sound=!state.sound;save();if(state.sound)speak('Ton an')}
 function ruleStatus(id){return grammarStatus(state.grammarProgress?.[id],id)}
 // Plain counts, no percentages: correct answers, answers given, and the round size.
 function ruleCounts({correct,answered,size}){return `${correct} correct · ${answered} answered · ${size} in a round`}
@@ -372,49 +487,108 @@ function ruleScore(progress){
 }
 function grammarBar({correct,answered,size,target,passed}){
  const incorrect=answered-correct,unanswered=size-answered;
- return `<div class="grammar-meter" role="img" aria-label="${correct} correct, ${incorrect} incorrect, ${unanswered} not answered. Pass requires ${target} correct and a full ${size}-answer window.${passed?' Already passed.':''}"><div class="grammar-track" aria-hidden="true"><span class="grammar-correct" style="width:${correct/size*100}%"></span><span class="grammar-incorrect" style="width:${incorrect/size*100}%"></span><span class="grammar-unanswered" style="width:${unanswered/size*100}%"></span><span class="grammar-pass" style="left:${target/size*100}%">Pass</span></div></div>`;
+ return `<div class="grammar-meter" role="img" aria-label="Topic score: ${correct} correct, ${incorrect} incorrect, ${unanswered} not answered. Pass requires ${target} correct and a full ${size}-answer window.${passed?' Already passed.':''}"><div class="grammar-track" aria-hidden="true"><span class="grammar-correct" style="width:${correct/size*100}%"></span><span class="grammar-incorrect" style="width:${incorrect/size*100}%"></span><span class="grammar-unanswered" style="width:${unanswered/size*100}%"></span><span class="grammar-pass" style="left:${target/size*100}%">Pass</span></div></div>`;
 }
+// What the review record says about a passed topic, kept apart from its topic score.
+function reviewLine(id){
+ const entry=state.grammarReviews?.[id];if(!entry)return '';
+ const {correct,answered}=reviewStrength(entry),days=entry[0]-dayNumber();
+ return `${answered?`${correct} of ${answered} recent reviews right`:'No reviews yet'} · ${days>1?`next review in ${days} days`:days===1?'review tomorrow':'review due'}`;
+}
+// The topic meter during practice; reviews show their own record instead.
+function topicMeter(id,review){return review?`<span class="meter-label">Review</span><span class="review-status">${esc(reviewLine(id))}</span>`:`<span class="meter-label">Topic score</span>${grammarBar(ruleStatus(id))}`}
 function nextRule(){return RULES.find(r=>!ruleStatus(r.id).passed)||RULES[0]}
-function renderWords(level='all'){const list=level==='all'?WORDS:WORDS.filter(w=>w.level===level);content.innerHTML=`<section class="page"><span class="eyebrow">Vocabulary</span><h1>Words in motion.</h1><p class="intro">A word is learned after ${WORD_TARGET} correct answers, then guided practice brings it back for spaced checks. Already know one? Choose “I know this”.</p><div class="filters">${['all','A1','A2'].map(x=>`<button class="filter ${x===level?'active':''}" data-level="${x}">${x==='all'?'All levels':x}</button>`).join('')}</div><div class="section-head word-section"><div><h2>${list.length-pendingWords(list).length}/${list.length} words complete</h2><p>Learned through practice or marked known · Colours show gender: <span class="g-der">der</span> · <span class="g-die">die</span> · <span class="g-das">das</span></p></div><div class="head-actions"><button class="secondary" data-start="match">Match pairs</button><button class="primary" data-start="words" data-word-level="${level}">Start mixed practice</button></div></div><div class="lesson-grid">${Object.entries(groupBy(list,'topic')).map(([topic,arr])=>{const done=arr.length-pendingWords(arr).length,steps=arr.reduce((sum,word)=>sum+(isWordKnown(word)?WORD_TARGET:wordCorrect(word)),0);return `<button class="lesson-card" data-topic="${topic}"><span class="lesson-icon topic-icon">${topicIcon(topic)}</span><span><h3>${topic}</h3><p>${done}/${arr.length} complete · ${[...new Set(arr.map(x=>x.level))].join(' / ')}</p><span class="bar topic-bar" aria-hidden="true"><span style="width:${steps/(arr.length*WORD_TARGET)*100}%"></span></span></span><span class="score">→</span></button>`}).join('')}</div></section>`;document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>renderWords(b.dataset.level));bindLessonButtons();document.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>startWords(list.filter(w=>w.topic===b.dataset.topic)))}
+function renderWords(level='all'){const list=level==='all'?WORDS:WORDS.filter(w=>w.level===level);content.innerHTML=`<section class="page"><span class="eyebrow">Vocabulary</span><h1>Words in motion.</h1><p class="intro">A word is learned after ${WORD_TARGET} correct answers, then Today’s practice brings it back for spaced checks. Topic rounds practise any unlearned words in a topic. Already know one? Choose “I know this”.</p><div class="filters">${['all','A1','A2'].map(x=>`<button class="filter ${x===level?'active':''}" data-level="${x}">${x==='all'?'All levels':x}</button>`).join('')}</div><div class="section-head word-section"><div><h2>${list.length-pendingWords(list).length}/${list.length} words complete</h2><p>Learned through practice or marked known · Colours show gender: <span class="g-der">der</span> · <span class="g-die">die</span> · <span class="g-das">das</span></p></div><div class="head-actions"><button class="secondary" data-start="match">Match pairs</button><button class="primary" data-start="words" data-word-level="${level}">Start mixed practice</button></div></div><div class="lesson-grid">${Object.entries(groupBy(list,'topic')).map(([topic,arr])=>{const done=arr.length-pendingWords(arr).length,steps=arr.reduce((sum,word)=>sum+(isWordKnown(word)?WORD_TARGET:wordCorrect(word)),0);return `<button class="lesson-card" data-topic="${topic}"><span class="lesson-icon topic-icon">${topicIcon(topic)}</span><span><h3>${topic}</h3><p>${done}/${arr.length} complete · ${[...new Set(arr.map(x=>x.level))].join(' / ')}</p><span class="bar topic-bar" aria-hidden="true"><span style="width:${steps/(arr.length*WORD_TARGET)*100}%"></span></span></span><span class="score">→</span></button>`}).join('')}</div></section>`;document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>renderWords(b.dataset.level));bindLessonButtons();document.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>startWords(list.filter(w=>w.topic===b.dataset.topic)))}
 function groupBy(a,k){return a.reduce((o,x)=>((o[x[k]]??=[]).push(x),o),{})}
 function renderGrammar(level='A1'){
  const list=RULES.filter(r=>r.level===level).sort((a,b)=>Number(ruleStatus(a.id).passed)-Number(ruleStatus(b.id).passed));
- content.innerHTML=`<section class="page"><span class="eyebrow">Grammar gym</span><h1>Repeat until it sticks.</h1><p class="intro">Choose a topic and practise at your own pace. Your place is saved after every answer.</p><p class="side-practice">Build whole sentences from topics you know: <button class="link" data-start="order">Practise word order</button></p><div class="filters">${['A1','A2'].map(x=>`<button class="filter ${x===level?'active':''}" data-level="${x}">${x}</button>`).join('')}</div><div class="rule-list">${list.map(r=>{
-  const progress=ruleStatus(r.id);
-  return `<article class="rule${progress.passed?' passed':''}"><div><span class="eyebrow">${r.level} · ${progress.passed?'<span class="passed-badge">✓ Passed</span>':progress.attempts?'In progress':'Not started'}</span><h2 class="rule-title">${r.title}</h2><div class="meta">${r.desc}</div>${grammarBar(progress)}</div><button class="rule-start" data-rule="${r.id}" aria-label="${progress.passed?'Practise':progress.attempts?'Continue':'Start'} ${esc(r.title)}"></button>${ruleTheory(r)}</article>`;
+ content.innerHTML=`<section class="page"><span class="eyebrow">Grammar gym</span><h1>Repeat until it sticks.</h1><p class="intro">Choose a topic and practise at your own pace. Your place is saved after every answer. Passed topics stay passed and come back in Today’s practice for short reviews.</p><p class="side-practice">Build whole sentences from topics you know: <button class="link" data-start="order">Practise word order</button></p><div class="filters">${['A1','A2'].map(x=>`<button class="filter ${x===level?'active':''}" data-level="${x}">${x}</button>`).join('')}</div><div class="rule-list">${list.map(r=>{
+  const progress=ruleStatus(r.id),review=progress.passed?reviewLine(r.id):'';
+  return `<article class="rule${progress.passed?' passed':''}"><div><span class="eyebrow">${r.level} · ${progress.passed?'<span class="passed-badge">✓ Passed</span>':progress.attempts?'In progress':'Not started'}</span><h2 class="rule-title">${r.title}</h2><div class="meta">${r.desc}</div><span class="meter-label">Topic score</span>${grammarBar(progress)}${review?`<p class="review-line">${esc(review)}</p>`:''}</div><button class="rule-start" data-rule="${r.id}" aria-label="${progress.passed?'Practise':progress.attempts?'Continue':'Start'} ${esc(r.title)}"></button>${ruleTheory(r)}</article>`;
  }).join('')}</div></section>`;
  document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>renderGrammar(b.dataset.level));bindLessonButtons();
 }
-function wordProgress(){return `<details class="rule-theory word-record"><summary>Your word progress</summary><div class="theory-table" role="region" aria-label="Word learning progress" tabindex="0"><table><thead><tr><th scope="col">German</th><th scope="col">English</th><th scope="col">Correct answers</th></tr></thead><tbody>${WORDS.filter(w=>wordCorrect(w)>0).map(w=>`<tr><th scope="row">${germanWord(w.de)}</th><td>${esc(w.en)}</td><td>${wordCorrect(w)}/${WORD_TARGET}${isWordKnown(w)?' · Marked known':isWordLearned(w)?` · ${state.wordReviews?.[w.id]?.[1]>=3?'Known':'Learned'} · ${checkWhen(w)}`:''}</td></tr>`).join('')||'<tr><td colspan="3">No word progress yet. Answer a word correctly to add it here.</td></tr>'}</tbody></table></div></details>`}
+function wordStatus(w){return isWordKnown(w)?'Marked known':isWordLearned(w)?`${isRetained(state.wordCards?.[w.id])?'Retained':'Learned'} · ${checkWhen(w)}`:`Step ${wordCorrect(w)+1} of ${WORD_TARGET} next`}
+function wordProgress(){return `<details class="rule-theory word-record"><summary>Your word progress</summary><div class="theory-table" role="region" aria-label="Word learning progress" tabindex="0"><table><thead><tr><th scope="col">German</th><th scope="col">English</th><th scope="col">Correct answers</th></tr></thead><tbody>${WORDS.filter(w=>wordCorrect(w)>0).map(w=>`<tr><th scope="row">${germanWord(w.de)}</th><td>${esc(w.en)}</td><td>${wordCorrect(w)}/${WORD_TARGET} · ${wordStatus(w)}</td></tr>`).join('')||'<tr><td colspan="3">No word progress yet. Answer a word correctly to add it here.</td></tr>'}</tbody></table></div></details>`}
 function activityChart(){
  const days=[6,5,4,3,2,1,0].map(daysAgo).map(date=>({date,count:answersOn(date)}));
  const max=Math.max(...days.map(day=>day.count),1),week=days.reduce((sum,day)=>sum+day.count,0);
  return `<div class="chart"><h3>Last 7 days</h3><p class="meta">${week} answer${week===1?'':'s'} this week · ${currentStreak()}-day streak</p><div class="bars" role="list">${days.map(({date,count},i)=>{const label=date.toLocaleDateString('en',{weekday:'long',month:'short',day:'numeric'});return `<span class="daybar${i===6?' today':''}${count?'':' empty'}" role="listitem" style="height:${Math.max(5,count/max*100)}%" title="${label}: ${count} answers" aria-label="${label}: ${count} answers">${count?`<b>${count}</b>`:''}<small>${i===6?'Today':date.toLocaleDateString('en',{weekday:'short'})}</small></span>`}).join('')}</div></div>`;
 }
-function renderProgress(){const best=bestRule();const mastered=RULES.filter(rule=>ruleStatus(rule.id).passed).length;const a1=WORDS.filter(word=>word.level==='A1');content.innerHTML=`<section class="page"><span class="eyebrow">Learning record</span><h1>Your progress.</h1>${rankOverview()}<div class="stats"><div class="stat"><strong>${WORDS.filter(isWordLearned).length}</strong><small>words learned · ${a1.filter(isWordLearned).length} of ${a1.length} A1</small></div><div class="stat"><strong>${mastered} of ${RULES.length}</strong><small>grammar rules passed</small></div><div class="stat"><strong>${state.correct.toLocaleString('en')}</strong><small>correct of ${state.answered.toLocaleString('en')} answers</small></div></div>${wordProgress()}${knownWords()}<div class="progress-grid${best?'':' single'}">${activityChart()}${best?`<div class="summary-card"><span class="eyebrow">Strongest rule</span><h2>${esc(best.title)}</h2><p class="intro">${ruleScore(ruleStatus(best.id))}</p></div>`:''}</div><div class="reset-row"><button class="secondary" id="resetBtn">Reset progress</button><span>Clears all ${account?'progress in this account':'guest progress on this device'}. You’ll be asked to confirm.</span></div></section>`;document.querySelectorAll('[data-restore-word]').forEach(b=>b.onclick=()=>restoreWord(b.dataset.restoreWord));$('#resetBtn').onclick=()=>{if(confirm(account?'Reset all saved progress for this account?':'Reset all guest progress on this device?')){state=structuredClone(defaultState);save();renderProgress()}}}
+// Delayed recall: spaced checks answered at least this many days after the word was last reviewed.
+const DELAYED_DAYS=7,WEAK_DAYS=14;
+const daysBack=count=>{const date=daysAgo(count);date.setHours(0,0,0,0);return date.getTime()};
+// Words missed in the last two weeks that aren't set aside, most missed first.
+function weakWords(){
+ const misses=new Map();
+ for(const entry of entriesBetween(state.answerLog,daysBack(WEAK_DAYS),Date.now()+60000,['w','c']))if(!entry[4])misses.set(entry[3],(misses.get(entry[3])||0)+1);
+ return [...misses].map(([id,count])=>({word:WORD_BY_ID.get(id),count})).filter(({word})=>word&&!isWordKnown(word)).sort((a,b)=>b.count-a.count||a.word.id-b.word.id);
+}
+// Topics needing attention: started topics behind their pass rate, and passed topics whose recent reviews slip.
+function weakRules(){
+ return RULES.map(rule=>{
+  const progress=ruleStatus(rule.id),review=reviewStrength(state.grammarReviews?.[rule.id]);
+  if(!progress.passed&&progress.answered>=5&&progress.correct*progress.size<progress.target*progress.answered)return {rule,why:`${progress.correct} of ${progress.answered} right · the pass needs ${progress.target} of ${progress.size}`};
+  if(progress.passed&&review.answered>=3&&review.correct*3<review.answered*2)return {rule,why:`passed · ${review.correct} of ${review.answered} recent reviews right`};
+  return null;
+ }).filter(Boolean);
+}
+function startWeakRound(){const items=weakWords().slice(0,WORD_ROUND).map(({word})=>word);if(items.length)startWordRound(items,items,{weak:true})}
+// This week from the answer log, compared with the week before where both weeks have enough answers.
+function weekView(){
+ const log=state.answerLog||[],now=Date.now()+60000,week=daysBack(6),before=daysBack(13);
+ if(!log.length)return '<p class="meta">No answers logged yet. Weekly figures start with your next answer.</p>';
+ const learned=entriesBetween(log,week,now,['w']).filter(entry=>entry[4]&&entry[5]===WORD_TARGET-1).length;
+ const checks=tally(entriesBetween(log,week,now,['c'])),delayed=tally(entriesBetween(log,week,now,['c']).filter(entry=>entry[5]>=DELAYED_DAYS));
+ const rows=RULES.map(rule=>{const pick=(from,to)=>tally(entriesBetween(log,from,to,['g','r']).filter(entry=>entry[3]===rule.id));const now7=pick(week,now),prev=pick(before,week);return now7.answered>=5&&prev.answered>=5?`<li><strong>${esc(rule.title)}</strong> <span>${now7.correct} of ${now7.answered} right this week · ${prev.correct} of ${prev.answered} the week before</span></li>`:''}).filter(Boolean);
+ const started=new Date(log[0][1]*60000),partial=started.getTime()>week;
+ return `<ul class="week-list"><li><strong>${plural(learned,'word')} learned</strong> <span>reached step ${WORD_TARGET} of ${WORD_TARGET}</span></li><li><strong>${checks.answered?`${checks.correct} of ${checks.answered}`:'No'} spaced checks right</strong> <span>${delayed.answered?`${delayed.correct} of ${delayed.answered} after ${DELAYED_DAYS}+ days away`:`none after ${DELAYED_DAYS}+ days away yet`}</span></li>${rows.join('')||'<li><strong>Grammar</strong> <span>Not enough grammar answers in both of the last two weeks to compare a topic.</span></li>'}</ul>${partial?`<p class="meta">The answer log started on ${started.toLocaleDateString('en',{weekday:'long',month:'short',day:'numeric'})}; earlier answers aren’t included.</p>`:''}`;
+}
+// Progress leads with what to do next; XP, rank and streak come last.
+function renderProgress(){
+ const mastered=RULES.filter(rule=>ruleStatus(rule.id).passed).length,a1=WORDS.filter(word=>word.level==='A1'),learned=WORDS.filter(isWordLearned),best=bestRule();
+ const active=activeWords().length,retained=learned.filter(word=>!isWordKnown(word)&&isRetained(state.wordCards?.[word.id])).length;
+ const delayed=tally(entriesBetween(state.answerLog,daysBack(29),Date.now()+60000,['c']).filter(entry=>entry[5]>=DELAYED_DAYS));
+ const weak=weakWords(),rules=weakRules(),topics=Object.entries(groupBy(weak.map(({word})=>word),'topic')).sort((a,b)=>b[1].length-a[1].length).slice(0,3);
+ const attention=weak.length||rules.length?`<ul class="attention-list">${weak.length?`<li><span><strong>${plural(weak.length,'word')} missed in the last ${WEAK_DAYS} days</strong>${topics.length?` · mostly ${topics.map(([topic,words])=>`${esc(topic)} (${words.length})`).join(', ')}`:''}</span><button class="primary" id="weakWords">Practise ${plural(Math.min(weak.length,WORD_ROUND),'weak word')}</button></li>`:''}${rules.map(({rule,why})=>`<li><span><strong>${esc(rule.title)}</strong> · ${esc(why)}</span><button class="secondary" data-rule="${rule.id}">Practise ${esc(rule.title)}</button></li>`).join('')}</ul>`:'<p class="meta">Nothing needs attention: no words missed in the last two weeks and no grammar topics behind.</p>';
+ content.innerHTML=`<section class="page"><span class="eyebrow">Learning record</span><h1>Your progress.</h1><div class="stats"><div class="stat"><strong>${active}</strong><small>words in progress</small></div><div class="stat"><strong>${retained}</strong><small>words retained of ${learned.length} learned</small></div><div class="stat"><strong>${delayed.answered?`${delayed.correct} of ${delayed.answered}`:'—'}</strong><small>delayed checks right first time</small></div></div><p class="meta stats-note">Today’s practice keeps at most ${ACTIVE_LIMIT} words in progress. Retained words are expected to last a month. Delayed checks come ${DELAYED_DAYS} or more days after a word’s last review; the count covers the last 30 days. ${a1.filter(isWordLearned).length} of ${a1.length} A1 words are learned.</p>
+ <section class="progress-section" aria-labelledby="attentionTitle"><h2 id="attentionTitle">Needs attention</h2>${attention}</section>
+ <section class="progress-section" aria-labelledby="weekTitle"><h2 id="weekTitle">This week</h2>${weekView()}</section>
+ <div class="stats"><div class="stat"><strong>${mastered} of ${RULES.length}</strong><small>grammar topics passed</small></div><div class="stat"><strong>${state.correct.toLocaleString('en')}</strong><small>correct of ${state.answered.toLocaleString('en')} answers</small></div><div class="stat"><strong>${UNITS.filter(unit=>state.practice?.['unit:'+unit.id]?.[2]).length} of ${UNITS.length}</strong><small>units tried · listening ${practiceRecord('dictation').toLowerCase()}</small></div></div>
+ ${wordProgress()}${knownWords()}<div class="progress-grid${best?'':' single'}">${activityChart()}${best?`<div class="summary-card"><span class="eyebrow">Strongest rule</span><h2>${esc(best.title)}</h2><p class="intro">${ruleScore(ruleStatus(best.id))}</p></div>`:''}</div>${rankOverview()}<div class="reset-row"><button class="secondary" id="resetBtn">Reset progress</button><span>Clears all ${account?'progress in this account':'guest progress on this device'}. You’ll be asked to confirm.</span></div></section>`;
+ document.querySelectorAll('[data-restore-word]').forEach(b=>b.onclick=()=>restoreWord(b.dataset.restoreWord));
+ if(weak.length)$('#weakWords').onclick=startWeakRound;
+ bindLessonButtons();
+ $('#resetBtn').onclick=()=>{if(confirm(account?'Reset all saved progress for this account?':'Reset all guest progress on this device?')){state=structuredClone(defaultState);clearSession();save();renderProgress()}};
+}
 // A rule needs a real record before it is called strongest.
 const STRONGEST_MIN_CORRECT=10;
 function bestRule(){return RULES.filter(rule=>ruleStatus(rule.id).correct>=STRONGEST_MIN_CORRECT).sort((a,b)=>ruleStatus(b.id).correct/ruleStatus(b.id).size-ruleStatus(a.id).correct/ruleStatus(a.id).size)[0]}
-function bindLessonButtons(){document.querySelectorAll('[data-start="order"]').forEach(b=>b.onclick=()=>startOrder());document.querySelectorAll('[data-start="match"]').forEach(b=>b.onclick=()=>startMatch());document.querySelectorAll('[data-start="words"]').forEach(b=>b.onclick=()=>startWords(b.dataset.wordLevel&&b.dataset.wordLevel!=='all'?WORDS.filter(w=>w.level===b.dataset.wordLevel):WORDS));document.querySelectorAll('[data-rule]').forEach(b=>b.onclick=()=>startRule(b.dataset.rule))}
+function bindLessonButtons(){document.querySelectorAll('[data-start="order"]').forEach(b=>b.onclick=()=>startOrder());document.querySelectorAll('[data-start="match"]').forEach(b=>b.onclick=()=>startMatch());document.querySelectorAll('[data-start="dictation"]').forEach(b=>b.onclick=()=>startDictation());document.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>startUnit(b.dataset.unit));document.querySelectorAll('[data-start="words"]').forEach(b=>b.onclick=()=>startWords(b.dataset.wordLevel&&b.dataset.wordLevel!=='all'?WORDS.filter(w=>w.level===b.dataset.wordLevel):WORDS));document.querySelectorAll('[data-rule]').forEach(b=>b.onclick=()=>startRule(b.dataset.rule))}
 // Counts saved under the earlier eight-answer target cap at the current target.
 function wordCorrect(word){return Math.min(WORD_TARGET,state.wordCorrectCounts?.[word.id]||0)}
 function isWordKnown(word){return (state.knownWordIds||[]).includes(String(word.id))}
 function pendingWords(pool){return pool.filter(word=>wordCorrect(word)<WORD_TARGET&&!isWordKnown(word))}
 function isWordLearned(word){return wordCorrect(word)>=WORD_TARGET}
-function isCheckDue(word){const entry=state.wordReviews?.[word.id];return Boolean(entry)&&entry[0]<=dayNumber()&&isWordLearned(word)&&!isWordKnown(word)}
-function checkWhen(word){const days=state.wordReviews?.[word.id]?.[0]-dayNumber();return days>1?`next check in ${days} days`:days===1?'next check tomorrow':'check due'}
+function isCheckDue(word){const card=state.wordCards?.[word.id];return Boolean(card)&&card[0]<=dayNumber()&&isWordLearned(word)&&!isWordKnown(word)}
+function checkWhen(word){const days=state.wordCards?.[word.id]?.[0]-dayNumber();return days>1?`next check in ${days} days`:days===1?'next check tomorrow':'check due'}
+// Learning a word schedules its first check; after that only a due check moves the schedule, so
+// retries and extra practice leave it alone. Returns the days since the last review for a due check.
 function scheduleCheck(word,ok,wasLearned){
- const reviews=state.wordReviews??={},today=dayNumber(),entry=reviews[word.id];
- if(!wasLearned){if(isWordLearned(word))reviews[word.id]=[today+REVIEW_DAYS[0],0];return}
- // Only a due check moves the schedule; retries and extra practice leave it alone.
- if(!entry||entry[0]>today)return;
- const step=ok?Math.min(entry[1]+1,REVIEW_DAYS.length-1):0;
- reviews[word.id]=[today+(ok?REVIEW_DAYS[step]:1),step];
+ const cards=state.wordCards??={},today=dayNumber(),card=cards[word.id];
+ if(!wasLearned){if(isWordLearned(word))cards[word.id]=firstCheck(today);return null}
+ if(!card||card[0]>today)return null;
+ cards[word.id]=reviewWord(card,today,ok);
+ return Math.max(0,today-card[3]);
 }
-// Words learned before spaced checks existed get their first check spread over two weeks.
+// Words learned before spaced checks existed get their first check spread over two weeks, and topics
+// passed before grammar reviews existed get their first review spread over the next week.
 function scheduleLearnedWords(){
- const reviews=state.wordReviews??={},today=dayNumber();
- for(const word of WORDS)if(isWordLearned(word)&&!isWordKnown(word)&&!reviews[word.id])reviews[word.id]=[today+1+word.id%14,0];
+ const cards=state.wordCards??={},reviews=state.grammarReviews??={},today=dayNumber();
+ for(const word of WORDS)if(isWordLearned(word)&&!isWordKnown(word)&&!cards[word.id]){
+  const card=firstCheck(today);card[0]=today+1+word.id%14;cards[word.id]=card;
+ }
+ RULES.forEach((rule,i)=>{if(ruleStatus(rule.id).passed&&!reviews[rule.id])reviews[rule.id]=[today+1+i%7,0,'']});
 }
 function knownWords(){
  const words=WORDS.filter(isWordKnown);
@@ -425,15 +599,16 @@ function restoreWord(id){
  save();renderProgress();
 }
 function markWordKnown(){
- if(!session||session.type!=='words'||session.locked)return;
+ if(!session||itemKind()!=='words'||session.locked)return;
  session.locked=true;
  const word=session.current.word;
  state.knownWordIds=[...new Set([...(state.knownWordIds||[]),String(word.id)])];
  session.skipped=(session.skipped||0)+1;
+ persistSession(session.index+1);
  document.querySelectorAll('.choice,.letter,#checkBuilt,#undoLetter,#clearLetters,#answerForm button,#typed,#knowWord').forEach(b=>b.disabled=true);
  const feedback=$('#feedback');feedback.className='feedback good';
  feedback.innerHTML=`<div><strong>Marked known</strong><br>${germanWord(word.de)} ${speakButton(word.de)} — ${esc(word.en)}<br>This word leaves practice. Restore it from Progress. No XP awarded.</div><button class="primary" id="next">Continue</button>`;
- save();$('#next').onclick=()=>{session.index++;session.locked=false;renderWordQuestion()};$('#next').focus?.();
+ save();$('#next').onclick=()=>{session.index++;session.locked=false;renderCurrent()};$('#next').focus?.();
 }
 function startWords(pool=WORDS){
  const items=shuffle(pendingWords(pool)).slice(0,WORD_ROUND);
@@ -441,8 +616,7 @@ function startWords(pool=WORDS){
  startWordRound(items,pool);
 }
 function startWordRound(items,pool,options={}){
- session={type:'words',pool,items,index:0,roundCorrect:0,roundAnswered:0,skipped:0,missed:[],missedItems:[],...options};
- renderWordQuestion();
+ beginSession({type:'words',pool,items,index:0,roundCorrect:0,roundAnswered:0,skipped:0,missed:[],missedItems:[],...options});
 }
 // Prefer related words, but never fill a gap with a different part of speech.
 function relatedWords(word){
@@ -465,7 +639,7 @@ function distinctOptions(word,show){
 function wordChoices(word){return distinctOptions(word,other=>other.en)}
 function germanChoices(word){return distinctOptions(word,other=>other.de)}
 function wordForm(word,correctCount){
- if(correctCount>=WORD_TARGET)return {label:'Type the German translation',prompt:word.en,answer:word.de,kind:'type'};
+ if(correctCount>=WORD_TARGET)return {label:'Type the German translation',prompt:word.en,hint:promptClue(word),answer:word.de,kind:'type'};
  // New words start with two recognition choices; typing waits until the fourth answer.
  const step=correctCount===1?3:correctCount===3?1:correctCount,mode=step%3;
  // The second correct answer recognises German from English; the sixth drills noun gender.
@@ -482,22 +656,34 @@ function wordForm(word,correctCount){
   if(opts.length===4)return {label:'Choose the English meaning',prompt:word.de,promptLang:'de',answer:word.en,kind:'choice',opts};
  }
  // Sparse future categories use recall instead of obvious or duplicate options.
- if(mode!==2)return {label:'Type the German translation',prompt:word.en,answer:word.de,kind:'type'};
+ if(mode!==2)return {label:'Type the German translation',prompt:word.en,hint:promptClue(word),answer:word.de,kind:'type'};
  const clean=word.de.replace(/^(der|die|das) /,'');
  return {label:'Build the German word',prompt:word.en,answer:clean,kind:'letters',opts:shuffle(clean.split(''))};
 }
 function setProgress(){
  if(!session.limit)return [session.index,session.items.length];
  const done=session.answered||0;
- return [done,Math.min(session.limit,done+session.items.length-session.index)];
+ return [done,done+remaining(session)];
 }
-function practiceShell(inner,after=''){const [done,total]=setProgress();content.innerHTML=`<div class="practice-wrap"><section class="practice"><div class="practice-top"><button class="secondary" id="quit">Exit</button><div class="bar"><span style="width:${done/total*100}%"></span></div><strong>${done+1}/${total}</strong></div>${inner}<div id="feedback" class="feedback hidden" role="status"></div>${after}</section></div>`;$('#quit').onclick=()=>go(session.guided?'today':['words','match'].includes(session.type)?'words':'grammar');
+// Practice hides the app header (see styles.css), so Exit, the round meter and read-aloud live here.
+// The round meter counts this round's questions; grammar topics show their own topic score below it.
+function practiceShell(inner,after=''){const [done,total]=setProgress();content.innerHTML=`<div class="practice-wrap"><section class="practice"><div class="practice-top"><button class="secondary" id="quit">Exit</button><div class="bar round-meter" role="progressbar" aria-label="This round" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-valuetext="Question ${done+1} of ${total}"><span style="width:${done/total*100}%"></span></div><strong class="round-count" aria-hidden="true">${done+1}/${total}</strong>${speech?`<button class="icon-btn practice-sound" id="practiceSound" type="button" aria-pressed="${Boolean(state.sound)}" aria-label="Read German answers aloud: ${state.sound?'on':'off'}" title="Read aloud after each answer">${speakerIcon(!state.sound)}</button>`:''}</div>${inner}<div id="feedback" class="feedback hidden" role="status"></div>${after}</section></div>`;$('#quit').onclick=exitSession;
+ if(speech)$('#practiceSound').onclick=()=>{toggleSound();const button=$('#practiceSound');button.innerHTML=speakerIcon(!state.sound);button.setAttribute('aria-pressed',String(Boolean(state.sound)));button.setAttribute('aria-label',`Read German answers aloud: ${state.sound?'on':'off'}`)};
+ persistSession();
  // Keyboard and screen-reader users start each question at the prompt, not back at Exit.
  const start=content.querySelector?.('.prompt')||content.querySelector?.('.prompt-label');if(start){start.tabIndex=-1;start.focus?.({preventScroll:true})}}
 function choiceButtons(opts,lang){return `<div class="choices">${opts.map((o,i)=>`<button class="choice" data-answer="${esc(o)}"${lang?` lang="${lang}"`:''}><span class="key" aria-hidden="true">${i+1}</span>${esc(o)}</button>`).join('')}</div>`}
 // Long sentences and long single German words step down a size so a 320px phone never scrolls sideways.
 function promptBox(text,lang,spoken=''){const longest=Math.max(...text.split(/\s+/).map(word=>word.length));return `<div id="prompt" class="prompt${text.length>34?' long':longest>=13?' long-word':''}${lang==='de'?'':' prompt-en'}"${lang?` lang="${lang}"`:''}>${esc(text)}${speakButton(spoken)}</div>`}
-function renderWordQuestion(){if(session.index>=session.items.length)return finishSession();let w=session.items[session.index],q=wordForm(w,wordCorrect(w));session.current={...q,word:w};let body=`<div class="prompt-label">${session.retry?'Mistake retry · ':session.guided?'Guided practice · ':''}${q.label} · ${isWordLearned(w)?'spaced check':`${wordCorrect(w)}/${WORD_TARGET} correct`}</div>${promptBox(q.prompt,q.promptLang,q.promptLang==='de'?q.prompt.replace(/^___ /,''):'')}${q.hint?`<p class="prompt-hint">${esc(q.hint)}</p>`:''}`;if(q.kind==='choice')body+=choiceButtons(q.opts,q.optsLang);if(q.kind==='type')body+=`<form class="type-row" id="answerForm"><input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" lang="de" placeholder="Type in German…" aria-label="Your answer" aria-describedby="prompt answerHint"><button class="primary">Check</button></form><p class="answer-hint" id="answerHint">Article optional · ae, oe, ue and ss accepted</p>`;if(q.kind==='letters')body+=tileBoard(q.opts);practiceShell(body,`<div class="word-actions"><button class="secondary" id="knowWord">I know this</button><span>Skips this word for good · no XP · undo in Progress</span></div>`);$('#knowWord').onclick=markWordKnown;if(q.kind==='choice')document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>answer(b.dataset.answer,b));if(q.kind==='type'){$('#answerForm').onsubmit=e=>{e.preventDefault();answer($('#typed').value)};$('#typed').focus?.()}if(q.kind==='letters')bindLetters(q)}
+function typedInput(placeholder,hint,describedBy='prompt'){return `<form class="type-row" id="answerForm"><input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" lang="de" placeholder="${placeholder}" aria-label="Your answer" aria-describedby="${describedBy} answerHint"><button class="primary">Check</button></form><p class="answer-hint" id="answerHint">${hint}</p>`}
+function bindAnswerInputs(){
+ document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>answer(b.dataset.answer,b));
+ const form=$('#answerForm');if(form&&$('#typed')){form.onsubmit=e=>{e.preventDefault();answer($('#typed').value)};$('#typed').focus?.()}
+}
+function roundLabel(){return session.retry?'Mistake retry · ':session.type==='guided'?'Today’s practice · ':session.weak?'Weak words · ':''}
+// Where a word stands on its six-step ladder, or that it is back as a spaced check.
+function stepLabel(word){return isWordLearned(word)?isCheckDue(word)?'Spaced check':`Learned · ${checkWhen(word)}`:`Step ${wordCorrect(word)+1} of ${WORD_TARGET}`}
+function renderWordQuestion(){if(session.index>=session.items.length)return finishSession();let w=session.items[session.index],q=wordForm(w,wordCorrect(w));session.current={...q,word:w};let body=`<div class="prompt-label">${roundLabel()}${stepLabel(w)} · ${q.label}</div>${promptBox(q.prompt,q.promptLang,q.promptLang==='de'?q.prompt.replace(/^___ /,''):'')}${q.hint?`<p class="prompt-hint">${esc(q.hint)}</p>`:''}`;if(q.kind==='choice')body+=choiceButtons(q.opts,q.optsLang);if(q.kind==='type')body+=typedInput('Type in German…','Article optional, but a typed one must be right · ae, oe, ue and ss accepted');if(q.kind==='letters')body+=tileBoard(q.opts);practiceShell(body,`<div class="word-actions"><button class="secondary" id="knowWord">I know this</button><span>Skips this word for good · no XP · undo in Progress</span></div>`);$('#knowWord').onclick=markWordKnown;bindAnswerInputs();if(q.kind==='letters')bindLetters(q)}
 // Tiles are letters for a word, or whole words for a sentence (joined with spaces).
 function tileBoard(opts,words=false){return `<div class="answer-slots${words?' sentence':''}" id="built" lang="de" aria-live="polite"></div><div class="letters" lang="de">${opts.map((o,i)=>`<button class="letter${words?' word-tile':''}" data-letter="${esc(o)}" data-i="${i}"${o===' '?' aria-label="space"':''}>${o===' '?'␣':esc(o)}</button>`).join('')}</div><div class="type-row letter-actions"><button class="primary" id="checkBuilt">Check</button><button class="secondary" id="undoLetter">Undo</button><button class="secondary" id="clearLetters">Clear</button></div>`}
 function bindLetters(q){
@@ -513,27 +699,55 @@ function bindLetters(q){
 function startRule(id){
  const rule=RULES.find(r=>r.id===id),progress=ruleStatus(id);
  const cycle=Math.floor(progress.attempts/progress.size);
- session={type:'grammar',rule,cycle,items:exerciseDeck(rule,cycle),index:progress.next,limit:GRAMMAR_SET,roundCorrect:0,answered:0,missed:[],missedItems:[]};
- renderRuleQuestion();
+ beginSession({type:'grammar',rule,cycle,items:exerciseDeck(rule,cycle),index:progress.next,limit:GRAMMAR_SET,roundCorrect:0,answered:0,missed:[],missedItems:[]});
 }
 // Typing suits short answers; sentence-order and two-option questions stay multiple choice.
 function canType(q){return q[1].split(' ').length<=2&&q[2].length>=2}
 function grammarInput(){try{return localStorage.getItem('wortwerk-grammar-input')==='type'?'type':'choice'}catch{return 'choice'}}
-function setGrammarInput(mode){try{localStorage.setItem('wortwerk-grammar-input',mode)}catch{/* The choice still applies to this question. */}if(!session.locked)renderRuleQuestion(mode)}
+function setGrammarInput(mode){try{localStorage.setItem('wortwerk-grammar-input',mode)}catch{/* The choice still applies to this question. */}if(!session.locked&&session.current?.firstTry===undefined)renderRuleQuestion(mode)}
+// The grammar item to ask now. In Today's practice an assessed item takes the topic's next exercise at
+// render time, so the saved deck position is always the one used; the exercise is then kept for this item.
+function currentGrammarItem(){
+ if(session.type!=='guided')return {q:session.items[session.index]};
+ const item=session.items[session.index];session.rule=item.rule;session.justPassed=false;
+ if(item.assess){const progress=ruleStatus(item.rule.id);item.q=exerciseDeck(item.rule,Math.floor(progress.attempts/progress.size))[progress.next]}
+ return item;
+}
 function renderRuleQuestion(mode=grammarInput()){
- if(session.justPassed||session.index>=session.items.length||(session.limit&&session.answered>=session.limit))return finishGrammar();
- const q=session.items[session.index],typed=mode==='type'&&canType(q);
- session.current={answer:q[1],prompt:q[0],kind:typed?'type':'choice'};
- const input=typed?`<form class="type-row" id="answerForm"><input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" lang="de" placeholder="Type the missing part…" aria-label="Your answer" aria-describedby="prompt answerHint"><button class="primary">Check</button></form><p class="answer-hint" id="answerHint">ae, oe, ue and ss accepted</p>`:choiceButtons(shuffle([q[1],...q[2]]),'de');
+ if(session.type==='guided'){if(session.index>=session.items.length)return finishSession();if(!session.items[session.index].rule)return renderWordQuestion()}
+ else if(session.justPassed||session.index>=session.items.length||(session.limit&&session.answered>=session.limit))return finishGrammar();
+ const item=currentGrammarItem(),q=item.q,typed=mode==='type'&&canType(q),review=Boolean(item.review);
+ session.current={answer:q[1],prompt:q[0],kind:typed?'type':'choice',q,review,assess:Boolean(item.assess)};
+ const input=typed?typedInput('Type the missing part…','ae, oe, ue and ss accepted · a plain a, o or u is a different form'):choiceButtons(shuffle([q[1],...q[2]]),'de');
  const toggle=`<div class="input-toggle" role="group" aria-label="Answer mode"><button class="filter ${mode==='type'?'':'active'}" data-input="choice" aria-pressed="${mode!=='type'}">Choose</button><button class="filter ${mode==='type'?'active':''}" data-input="type" aria-pressed="${mode==='type'}">Type</button>${mode==='type'&&!typed?'<span>This one is multiple choice.</span>':''}</div>`;
- practiceShell(`<div class="prompt-label">${session.retry?'Mistake retry · ':''}${esc(session.rule.title)}</div><div id="grammarProgress" role="status">${grammarBar(ruleStatus(session.rule.id))}</div>${toggle}${promptBox(q[0],'de')}${q[0].split('___').length===3?'<p class="prompt-hint">Fill both gaps; — leaves a gap empty.</p>':''}${input}`,`<div class="mastery-note" id="ruleNote" hidden><strong>Rule</strong> — ${esc(session.rule.tip)}</div>${ruleTheory(session.rule)}`);
- document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>answer(b.dataset.answer,b));
+ practiceShell(`<div class="prompt-label">${roundLabel()}${review?'Grammar review · ':''}${esc(session.rule.title)}</div><div id="grammarProgress" class="topic-meter" role="status">${topicMeter(session.rule.id,review)}</div>${toggle}${promptBox(q[0],'de')}${q[0].split('___').length===3?'<p class="prompt-hint">Fill both gaps; — leaves a gap empty.</p>':''}${input}`,`<div class="mastery-note" id="ruleNote" hidden><strong>Rule</strong> — ${esc(session.rule.tip)}</div>${ruleTheory(session.rule)}`);
+ bindAnswerInputs();
  document.querySelectorAll('[data-input]').forEach(b=>b.onclick=()=>setGrammarInput(b.dataset.input));
- if(typed){$('#answerForm').onsubmit=e=>{e.preventDefault();answer($('#typed').value)};$('#typed').focus?.()}
 }
 function movesList(){const moves=session.moves||[];return moves.length?`<section class="moves" aria-labelledby="movesTitle"><h2 id="movesTitle">What moved</h2><ul>${moves.map(move=>`<li>${move}</li>`).join('')}</ul></section>`:''}
 function savedNote(){return account?'':'<p class="save-note">Saved on this device. <a href="/sign-in">Sign in</a> to keep your progress on every device.</p>'}
 function reviewList(missed){return missed.length?`<details class="rule-theory review" open><summary>Review your mistakes (${missed.length})</summary><ul class="review-list">${missed.map(item=>`<li>${item}</li>`).join('')}</ul></details>`:''}
+// A short role-play built from this round's words (or a unit's situation), copied for any text or
+// voice chat. Nothing said there is graded, so it leaves progress and XP alone.
+function conversationCard(){
+ const words=session.type==='words'||session.type==='guided'?session.items.filter(item=>!item.rule):[];
+ const unitScene=session.type==='unit'&&SCENES.find(scene=>scene.id===session.unit.scene);
+ const pick=unitScene?{scene:unitScene,goal:unitScene.goals[Math.floor(Math.random()*unitScene.goals.length)],words:session.unit.words.slice(0,3).map(de=>WORDS.find(word=>word.de===de)).filter(Boolean),level:'A1'}:words.length&&pickScene(words,(session.missedItems||[]).filter(item=>!item.rule));
+ if(!pick)return '';
+ session.prompt=scenePrompt(pick);
+ const share=window.navigator?.share?'<button class="secondary" id="sharePrompt" type="button">Share prompt</button>':'';
+ return `<section class="conversation" aria-labelledby="conversationTitle"><span class="eyebrow">Optional · try a conversation · ${pick.scene.minutes} minutes</span><h2 id="conversationTitle">${esc(pick.scene.title)}</h2><p>Your goal: ${esc(pick.goal)}.</p><p class="conversation-words">Words from this round: ${pick.words.map(word=>germanWord(word.de)).join(', ')}</p><p class="meta">Paste the prompt into a text or voice chat with an AI assistant. The chat isn’t graded and doesn’t change your progress.</p><div class="conversation-actions"><button class="secondary" id="copyPrompt" type="button">Copy practice prompt</button>${share}</div><p class="conversation-status" id="promptStatus" role="status"></p><details class="conversation-prompt" id="promptText"><summary>Read the prompt</summary><p>${esc(session.prompt).replace(/\n\n/g,'</p><p>')}</p></details></section>`;
+}
+function bindConversation(){
+ const text=session.prompt;
+ if(!text)return;
+ const status=message=>{$('#promptStatus').textContent=message};
+ $('#copyPrompt').onclick=async()=>{
+  try{await window.navigator.clipboard.writeText(text);status('Copied. Paste it into a chat to start.')}
+  catch{$('#promptText').open=true;status('Couldn’t copy automatically. Select the prompt below and copy it.')}
+ };
+ if(window.navigator?.share)$('#sharePrompt').onclick=()=>window.navigator.share({text}).catch(()=>{});
+}
 function retryButton(){
  const count=session.missedItems?.length||0;
  return count?`<button class="primary" id="retryMistakes">Practise ${count} mistake${count===1?'':'s'} again</button>`:'';
@@ -542,40 +756,74 @@ function bindRetry(){
  if(session.missedItems?.length){$('#retryMistakes').onclick=retryMistakes;$('#retryMistakes').focus?.()}
  else $('#again').focus?.();
 }
+// A retry practises only the missed items. Vocabulary retries count toward learning; grammar items in
+// a retry are extra practice that leaves assessments, reviews and saved places alone.
 function retryMistakes(){
  const previous=session,items=previous?.missedItems;
  if(!items?.length)return;
- speech?.cancel();
- if(previous.type==='words')startWordRound([...items],previous.pool,{retry:true,guided:previous.guided});
+ const base={index:0,roundCorrect:0,roundAnswered:0,answered:0,missed:[],missedItems:[],retry:true};
+ if(previous.type==='words')startWordRound([...items],previous.pool,{retry:true,guided:previous.guided,weak:previous.weak});
  else if(previous.type==='order')startOrderRound([...items],previous.pool,{retry:true});
- else{
-  session={type:'grammar',rule:previous.rule,cycle:previous.cycle,items:[...items],index:0,roundCorrect:0,answered:0,missed:[],missedItems:[],retry:true};
-  renderRuleQuestion();
- }
+ else if(previous.type==='grammar')beginSession({...base,type:'grammar',rule:previous.rule,cycle:previous.cycle,items:[...items]});
+ else beginSession({...base,type:previous.type,guided:previous.guided,unit:previous.unit,pool:previous.pool,items:[...items],reviewAnswers:{}});
 }
 function finishGrammar(){
+ clearSession();
  const progress=ruleStatus(session.rule.id),answered=session.answered||0;
  const title=session.retry?(session.missedItems.length?'Keep building.':'Mistakes revisited!'):session.justPassed?'Rule passed!':session.index<session.items.length?'Set complete.':progress.passed?'Practice complete.':'Round complete.';
  const intro=session.retry?`You answered ${session.roundCorrect} of ${answered} correctly on retry. Continue the topic from where you left off.`:session.index<session.items.length&&!session.justPassed?'Your place is saved. Continue for the next set of exercises.':progress.passed?'You earned a pass for this topic. It stays passed.':'Continue with your recent answers carried over; new answers replace the oldest.';
- content.innerHTML=`<div class="practice-wrap"><section class="practice session-end"><span class="eyebrow">${session.retry?'Mistake retry · ':''}${esc(session.rule.title)}</span><h1>${title}</h1><p class="intro">${answered?`${session.roundCorrect} of ${answered} right this ${session.retry?'retry':'set'} · +${session.roundXp||0} XP. `:''}${intro}</p><p class="grammar-score">${session.retry?'<span class="grammar-detail">Topic assessment · unchanged by retries</span>':''}${ruleScore(progress)}</p>${savedNote()}${reviewList(session.missed||[])}<div class="session-actions">${retryButton()}<button class="${session.missedItems?.length?'secondary':'primary'}" id="again">${progress.passed?'Practise topic again':'Continue topic'}</button><button class="secondary" id="done">Back to grammar</button></div></section></div>`;
+ content.innerHTML=`<div class="practice-wrap"><section class="practice session-end"><span class="eyebrow">${session.retry?'Mistake retry · ':''}${esc(session.rule.title)}</span><h1>${title}</h1><p class="intro">${answered?`${session.roundCorrect} of ${answered} right first time this ${session.retry?'retry':'set'} · +${session.roundXp||0} XP. `:''}${intro}</p>${reviewList(session.missed||[])}<p class="grammar-score"><span class="meter-label">Topic score</span>${session.retry?'<span class="grammar-detail">Unchanged by retries</span>':''}${ruleScore(progress)}</p>${savedNote()}<div class="session-actions">${retryButton()}<button class="${session.missedItems?.length?'secondary':'primary'}" id="again">${progress.passed?'Practise topic again':'Continue topic'}</button><button class="secondary" id="done">Back to grammar</button></div></section></div>`;
  $('#again').onclick=()=>startRule(session.rule.id);$('#done').onclick=()=>go('grammar');bindRetry();
 }
 function normalise(s){return s.normalize('NFC').toLowerCase().trim().replace(/[.!?]/g,'').replace(/\s+/g,' ')}
 function normaliseWord(s){return normalise(s).replace(/^(der|die|das)\s+/,'').replace(/ß/g,'ss')}
-function spellingVariants(text){return [...text].reduce((forms,char)=>forms.flatMap(form=>({ä:['ä','a','ae'],ö:['ö','o','oe'],ü:['ü','u','ue']}[char]||[char]).map(letter=>form+letter)),[''])}
-function matchesAnswer(value){
- if(session.current.accept)return session.current.accept.has(normalise(value));
- const kind=session.current.kind;
- if(kind==='choice'||(session.type!=='words'&&kind!=='type'))return normalise(value)===normalise(session.current.answer);
- // Typed grammar answers keep their articles; vocabulary makes them optional.
- const clean=session.type==='words'?normaliseWord:s=>normalise(s).replace(/ß/g,'ss');
- return spellingVariants(clean(session.current.answer)).includes(clean(value));
+// Vocabulary forgives umlauts typed as ae/oe/ue or as plain vowels; strict spelling (units and listening) only as ae/oe/ue.
+function spellingVariants(text){
+ const vowels={ä:['ä','a','ae'],ö:['ö','o','oe'],ü:['ü','u','ue']};
+ return [...text].reduce((forms,char)=>forms.flatMap(form=>(vowels[char]||[char]).map(letter=>form+letter)),['']);
 }
-// One slipped letter in a typed single word of 5+ letters still counts, except in the
-// last two letters (endings are grammar) or when the slip spells another listed word.
+// English prompts that two vocabulary entries share. Either German word answers the prompt, and the
+// credit goes to the word the card practises: the other word's ladder and checks don't move.
+const EQUIVALENTS=[['deshalb','deswegen'],['die Fahrkarte','das Ticket'],['bereits','schon'],['denn','weil'],['bezahlen','zahlen'],['das Auto','der Wagen']];
+// A word of the same kind whose meanings include every meaning of the prompt also answers it: schwer
+// for “difficult”, der Stift for “pencil”. Not the other way round: schwierig doesn't mean “heavy”.
+function equivalents(word){
+ const group=EQUIVALENTS.find(group=>group.includes(word.de))||[],mine=meaningsOf(word,word.en);
+ const covering=WORDS.filter(other=>other.id!==word.id&&other.pos===word.pos&&mine.every(meaning=>meaningsOf(other,other.en).includes(meaning)));
+ return [...group.filter(de=>de!==word.de).map(de=>WORDS.find(other=>other.de===de)).filter(Boolean),...covering].filter((other,i,all)=>all.indexOf(other)===i);
+}
+// A typed prompt whose English another kind of word shares names the kind it asks for:
+// “before” wants the conjunction bevor, not the preposition vor.
+function promptClue(word){const mine=new Set(meaningsOf(word,word.en));return WORDS.some(other=>other.pos!==word.pos&&meaningsOf(other,other.en).some(meaning=>mine.has(meaning)))?`Part of speech: ${word.pos}`:''}
+// A typed vocabulary answer may leave the article out, but an article that is typed must be the right one.
+function vocabularyMatch(value,target,strict=false){
+ const typed=normalise(value),[,article,rest]=typed.match(/^(der|die|das) (.+)$/)||[],own=target.match(/^(der|die|das) /)?.[1];
+ if(article&&own&&article!==own)return false;
+ const body=(article&&own?rest:typed).replace(/ß/g,'ss');
+ return strict?germanKey(body)===germanKey(normaliseWord(target)):spellingVariants(normaliseWord(target)).includes(body);
+}
+// Grades the current answer: ok, a forgiven spelling slip, or a right answer given with an equivalent word.
+function gradeAnswer(value){
+ const current=session.current,kind=itemKind();
+ if(current.accept)return {ok:current.accept.has(normalise(value))};
+ if(current.sentences)return {ok:acceptsSentence(current.sentences,value)};
+ if(current.kind==='choice'||(kind!=='words'&&!current.vocab&&current.kind!=='type'))return {ok:normalise(value)===normalise(current.answer)};
+ if(kind==='words'||current.vocab){
+  if(vocabularyMatch(value,current.answer,current.strict))return {ok:true};
+  const alt=current.word&&kind!=='dictation'&&equivalents(current.word).find(other=>vocabularyMatch(value,other.de,current.strict));
+  return alt?{ok:true,alt}:{ok:false,slip:isSlip(value)};
+ }
+ // Typed grammar, unit gaps and listening: ae/oe/ue and ss are fine, a plain vowel for an umlaut is not.
+ return {ok:germanKey(value)===germanKey(current.answer)};
+}
+function matchesAnswer(value){const grade=gradeAnswer(value);return grade.ok||Boolean(grade.slip)}
+// One slipped letter in a typed single word of 5+ letters still counts, except in the last two letters
+// (endings are grammar), when the slip spells another listed word, or when a typed article is wrong.
 let lexicon=null;
 function isSlip(value){
- if(session.type!=='words'||session.current.kind!=='type')return false;
+ if(itemKind()!=='words'||session.current.kind!=='type')return false;
+ const article=normalise(value).match(/^(der|die|das) /)?.[1];
+ if(article&&article!==session.current.answer.match(/^(der|die|das) /)?.[1])return false;
  const typed=normaliseWord(value),target=normaliseWord(session.current.answer);
  if(target.length<5||target.includes(' ')||(lexicon??=new Set(WORDS.map(word=>normaliseWord(word.de)))).has(typed))return false;
  return spellingVariants(target).some(form=>oneEdit(typed,form));
@@ -585,6 +833,48 @@ function oneEdit(a,b){
  let i=0;while(i<a.length&&a[i]===b[i])i++;
  if(i>=b.length-2)return false;
  return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
+}
+const ARTICLE_FORMS=new Set(['der','die','das','den','dem','des','ein','eine','einen','einem','einer','eines','kein','keine','keinen','keinem','keiner','keines']);
+// What separates a wrong answer from the right one, worked out without showing the right one:
+// a different article, a missing or extra umlaut, a different ending, or a different form.
+function mistakeKind(value,answer){
+ const a=normalise(value),b=normalise(answer),aw=a.split(' '),bw=b.split(' ');
+ if(aw.length===bw.length&&aw.length>1&&ARTICLE_FORMS.has(aw[0])&&ARTICLE_FORMS.has(bw[0])&&aw[0]!==bw[0]&&germanKey(aw.slice(1).join(' '))===germanKey(bw.slice(1).join(' ')))return 'article';
+ if(aw.length===1&&bw.length===1&&ARTICLE_FORMS.has(a)&&ARTICLE_FORMS.has(b))return 'article';
+ const plain=text=>germanKey(text).replace(/ae/g,'a').replace(/oe/g,'o').replace(/ue/g,'u');
+ if(plain(a)===plain(b))return 'umlaut';
+ const x=germanKey(a),y=germanKey(b);let i=0;while(i<x.length&&x[i]===y[i])i++;
+ if(i>=3&&x.length-i<=3&&y.length-i<=3)return 'ending';
+ return 'form';
+}
+// The hint before a second try names the kind of slip, never the form.
+function hintFor(value){
+ if(session.rule?.id==='sein')return 'Find the subject. Who is the sentence about, and is it one person or more?';
+ return {article:'Check the gender and case of the noun.',umlaut:'Check the vowels. You can type ä, ö, ü as ae, oe, ue.',ending:'Check the ending.',form:'Read the whole sentence again. Which form fits the gap?'}[mistakeKind(value,session.current.answer)];
+}
+// After a wrong answer, once the answer is shown: what the mistake was, using the cues the app has.
+function mistakeNote(value){
+ const current=session.current,kind=itemKind(),typed=String(value).trim();
+ if(!typed)return '';
+ let note='';
+ if(kind==='words'||current.vocab){
+  const word=current.word,article=normalise(typed).match(/^(der|die|das) /)?.[1],own=word?.de.match(/^(der|die|das) /)?.[1];
+  const other=WORDS.find(entry=>entry!==word&&(normalise(entry.de)===normalise(typed)||normaliseWord(entry.de)===normaliseWord(typed)||normalise(entry.en)===normalise(typed)));
+  if(current.label==='Choose the article'||(article&&own&&article!==own&&normaliseWord(typed)===normaliseWord(word.de)))note=`The noun is right, but <span lang="de">${esc(word.de.split(' ').slice(1).join(' '))}</span> doesn’t take <span lang="de">${esc(article||typed)}</span>.`;
+  else if(other&&current.kind==='choice')note=`You chose <span lang="${current.optsLang==='de'?'de':'en'}">${esc(typed)}</span>: ${current.optsLang==='de'?`that means “${esc(other.en)}”`:`that’s ${germanWord(other.de)}`}.`;
+  else if(other)note=normalise(other.en)===normalise(typed)&&normaliseWord(other.de)!==normaliseWord(typed)?`That’s the English. In German, “${esc(typed)}” is ${germanWord(other.de)}.`:`${germanWord(other.de)} means “${esc(other.en)}”: a different word.`;
+  else if(current.kind==='type'&&mistakeKind(typed,word.de)==='ending')note='Only the ending is different.';
+  else if(current.strict&&mistakeKind(typed,word.de)==='umlaut')note='The umlaut changes this word. You can type ä, ö, ü as ae, oe, ue.';
+ }else{
+  const type=mistakeKind(typed,current.answer);
+  note={article:'The article doesn’t fit: check the gender of the noun and its case in this sentence.',umlaut:'A plain vowel and an umlaut make different forms here, like Apfel and Äpfel.',ending:'Only the ending is different: check person, case or number.',form:''}[type];
+  if(kind==='grammar'&&session.rule?.id==='sein'){
+   const subjects={bin:'ich',bist:'du',ist:'er / sie / es',sind:'wir / sie / Sie',seid:'ihr'};
+   const form=normalise(current.answer),picked=normalise(typed);
+   if(Object.hasOwn(subjects,form))note=`Use <span lang="de">${subjects[form]} ${esc(form)}</span>.`+(Object.hasOwn(subjects,picked)?` You used the form for <span lang="de">${subjects[picked]}</span>.`:'');
+  }
+ }
+ return note?`<p class="mistake-note"><strong>What went wrong:</strong> ${note}</p>`:'';
 }
 // Fills the gaps so feedback shows the whole sentence, without the trailing cue.
 // Two-gap answers are written "verb … prefix"; "—" leaves a gap empty.
@@ -618,61 +908,115 @@ function grammarSpeech(prompt,answer){
 }
 // After a wrong article, the clue that predicts this noun's gender, if one applies.
 function genderLine(noun,article){const tip=noun&&genderTip(noun,article);return tip?`<br>Tip: ${esc(tip)}`:''}
-function answerFeedback(ok,value=''){
- if(session.type==='words'){const word=session.current.word;return `${ok?'':'Correct answer: '}${germanWord(word.de)} ${speakButton(word.de)} — ${esc(word.en)}${ok||session.current.label!=='Choose the article'?'':genderLine(word.de.split(' ')[1],word.de.split(' ')[0])}<br><span class="word-progress">${wordCorrect(word)}/${WORD_TARGET} correct${isWordLearned(word)?` · ${session.current.justLearned?`Learned! +${XP_REWARDS.wordLearned} XP · `:''}${checkWhen(word)}`:''}</span>`}
- const {answer:correct,prompt=''}=session.current,sentence=completedSentence(prompt,correct);
- const exact=ok&&session.current.kind==='type'&&value.trim()!==correct?`<br>Exact form: <strong lang="de">${esc(correct)}</strong>`:'';
+function wordFeedback(ok,word,grade,note){return `${ok?'':'Correct answer: '}${germanWord(word.de)} ${speakButton(word.de)} — ${esc(word.en)}${grade.alt?`<br>You typed ${germanWord(grade.alt.de)}, which also means “${esc(word.en)}”. Both are right; this card practises ${germanWord(word.de)}.`:''}${ok||session.current.label!=='Choose the article'?'':genderLine(word.de.split(' ')[1],word.de.split(' ')[0])}<br><span class="word-progress">${note}</span>`}
+function answerFeedback(ok,value='',grade={}){
+ const current=session.current,kind=itemKind();
+ if(kind==='words'){const word=current.word;return wordFeedback(ok,word,grade,`${wordCorrect(word)}/${WORD_TARGET} correct${isWordLearned(word)?` · ${current.justLearned?`Learned! +${XP_REWARDS.wordLearned} XP · `:''}${checkWhen(word)}`:''}`)}
+ if(kind==='dictation'){const item=current.dictation;return `${ok?'':'You heard: '}<strong lang="de">${esc(item.de)}</strong> ${speakButton(item.de)}${translationLine(item.en)}`}
+ if(kind==='unit'){
+  const item=session.items[session.index];
+  if(item.step==='word')return wordFeedback(ok,item.word,grade,'Unit practice · word steps and checks don’t change');
+  if(item.step==='cloze')return `${completedSentence(item.de,item.answer)} ${speakButton(grammarSpeech(item.de,item.answer))}${translationLine(item.en)}${ok?'':`<p class="mistake-note"><strong>Why:</strong> ${esc(item.why)}</p>`}`;
+  const model=item.accept[0],own=ok&&germanKey(model)!==germanKey(String(value));
+  return `${ok?own?'Your way works. Model answer: ':'':'A good answer: '}<strong lang="de">${esc(model)}</strong> ${speakButton(model)}${item.step==='build'?translationLine(item.en):''}${item.accept.length>1?`<details class="also"><summary>Other ways to say it</summary><ul>${item.accept.slice(1,6).map(form=>`<li lang="de">${esc(form)}</li>`).join('')}</ul></details>`:''}`;
+ }
+ const {answer:correct,prompt=''}=current,sentence=completedSentence(prompt,correct);
+ const exact=ok&&current.kind==='type'&&value.trim()!==correct?`<br>Exact form: <strong lang="de">${esc(correct)}</strong>`:'';
  const spoken=grammarSpeech(prompt,correct);
- return (ok?'Well done.':'Correct answer: <strong lang="de">'+esc(correct)+'</strong>')+exact+(sentence?`<br>${sentence} ${speakButton(spoken)}`:spoken?` ${speakButton(spoken)}`:'')+translationLine(grammarEnglish(prompt,correct))+(ok||session.rule?.id!=='articles'?'':genderLine(prompt.match(/^___ (\S+)/)?.[1],correct))+(session.justPassed?`<br><strong>Rule passed: ${ruleStatus(session.rule.id).correct} of ${ruleStatus(session.rule.id).size} correct! +${XP_REWARDS.rulePassed} XP</strong>`:'');
+ return (sentence?'':ok?'Well done.':'Correct answer: <strong lang="de">'+esc(correct)+'</strong>')+(sentence?`${sentence} ${speakButton(spoken)}`:spoken?` ${speakButton(spoken)}`:'')+exact+translationLine(grammarEnglish(prompt,correct))+(ok||session.rule?.id!=='articles'?'':genderLine(prompt.match(/^___ (\S+)/)?.[1],correct))+(session.justPassed?`<br><strong>Rule passed: ${ruleStatus(session.rule.id).correct} of ${ruleStatus(session.rule.id).size} correct! +${XP_REWARDS.rulePassed} XP</strong>`:'');
+}
+// One grammar answer: a topic assessment, a review of a passed topic, or (in a retry) extra practice.
+// Assessments and reviews keep separate records; a pass is never taken back.
+function recordGrammar(ok){
+ const id=session.rule.id,current=session.current,today=dayNumber();
+ if(session.retry)return logAnswer('x','retry',ok);
+ if(current.review){
+  const reviews=state.grammarReviews??={};
+  reviews[id]=recordReviewAnswer(reviews[id]||firstReview(today),ok);
+  const answers=(session.reviewAnswers??={})[id]=[...(session.reviewAnswers[id]||[]),ok];
+  if(answers.length>=session.items.filter(item=>item.review&&item.rule===session.rule).length)reviews[id]=finishReviewSet(reviews[id],answers,today);
+  return logAnswer('r',id,ok);
+ }
+ const wasPassed=ruleStatus(id).passed;
+ state.grammarProgress??={};
+ state.grammarProgress[id]=recordGrammarAnswer(state.grammarProgress[id],ok,id);
+ session.justPassed=!wasPassed&&ruleStatus(id).passed;
+ if(session.justPassed){bonusXp(XP_REWARDS.rulePassed);(state.grammarReviews??={})[id]=firstReview(today)}
+ logAnswer('g',id,ok);
+}
+function noteMissedGrammar(){
+ const {prompt='',answer:correct,q}=session.current,completed=completedSentence(prompt,correct),spoken=grammarSpeech(prompt,correct);
+ session.missed?.push((completed?`${completed} ${speakButton(spoken)}`:`<span lang="de">${esc(prompt)}</span> → <strong lang="de">${esc(correct)}</strong>`)+translationLine(grammarEnglish(prompt,correct)));
+ session.missedItems?.push(session.type==='guided'?{rule:session.rule,q}:session.items[session.index]);
+}
+function spokenAnswer(){
+ const current=session.current,kind=itemKind();
+ if(kind==='words')return current.word.de;
+ if(kind==='dictation')return current.dictation.de;
+ if(kind==='unit'){const item=session.items[session.index];return item.step==='word'?item.word.de:item.step==='cloze'?grammarSpeech(item.de,item.answer):item.accept[0]}
+ return grammarSpeech(current.prompt||'',current.answer);
 }
 function answer(value,button){
  if(session.locked)return;
+ const current=session.current,kind=itemKind();
  // A blank typed answer or an empty build is a mis-tap: it must not cost a check day.
- if(session.current.kind!=='choice'&&!String(value).trim()){$('#typed')?.focus?.();return}
+ if(current.kind!=='choice'&&!String(value).trim()){$('#typed')?.focus?.();return}
+ const grade=gradeAnswer(value),slip=!grade.ok&&Boolean(grade.slip),ok=grade.ok||slip,second=current.firstTry!==undefined;
+ // A wrong typed grammar answer gets one more try with a hint that doesn't give the form away.
+ // The first try is the one that counts: it is recorded as a miss now, and a second try earns nothing.
+ if(kind==='grammar'&&current.kind==='type'&&!ok&&!second){
+  current.firstTry=value;
+  countAnswer(false,0);recordGrammar(false);noteMissedGrammar();
+  save();persistSession(session.index+1);
+  const feedback=$('#feedback');feedback.className='feedback hint';
+  feedback.innerHTML=`<div><strong>Not quite — try once more</strong><br>${esc(hintFor(value))}<br><span class="word-progress">This first try counts as a miss. A right second try shows you’ve fixed it.</span></div>`;
+  $('#grammarProgress').innerHTML=topicMeter(session.rule.id,current.review);
+  const input=$('#typed');if(input){input.select?.();input.focus?.()}
+  return;
+ }
  session.locked=true;
- const exact=matchesAnswer(value),slip=!exact&&isSlip(value),ok=exact||slip;
- countAnswer(ok,session.current.kind==='type'&&!slip?XP_REWARDS.typed:XP_REWARDS.choice);
- if(session.type==='words'){
+ if(!second)countAnswer(ok,current.kind==='type'&&!slip?XP_REWARDS.typed:XP_REWARDS.choice);
+ if(kind==='words'){
   $('#knowWord').disabled=true;
-  session.roundAnswered=(session.roundAnswered||0)+1;
-  const word=session.current.word,wasLearned=isWordLearned(word),before=wordCorrect(word),wasDue=isCheckDue(word);
+  // An equivalent word answers the prompt; the credit stays with the word this card practises.
+  const word=current.word,wasLearned=isWordLearned(word),before=wordCorrect(word),wasDue=isCheckDue(word);
   state.wordCorrectCounts??={};
   if(ok)state.wordCorrectCounts[word.id]=Math.min(WORD_TARGET,wordCorrect(word)+1);
   state.wordMastery[word.id]=Math.round(wordCorrect(word)/WORD_TARGET*100);
-  session.current.justLearned=!wasLearned&&isWordLearned(word);
-  if(session.current.justLearned)bonusXp(XP_REWARDS.wordLearned);
-  scheduleCheck(word,ok,wasLearned);
+  current.justLearned=!wasLearned&&isWordLearned(word);
+  if(current.justLearned)bonusXp(XP_REWARDS.wordLearned);
+  const elapsed=scheduleCheck(word,ok,wasLearned);
+  logAnswer(wasDue?'c':'w',word.id,ok,wasDue?elapsed??0:before);
   // The round summary lists what actually moved, not a percentage.
-  const move=session.current.justLearned?`Learned · +${XP_REWARDS.wordLearned} XP`:wasDue?(ok?`Check passed · ${checkWhen(word)}`:'Check missed · back tomorrow'):ok&&!wasLearned?`${before}/${WORD_TARGET} → ${wordCorrect(word)}/${WORD_TARGET} correct`:'';
+  const move=current.justLearned?`Learned · +${XP_REWARDS.wordLearned} XP`:wasDue?`Check ${ok?'passed':'missed'} · ${checkWhen(word)}`:ok&&!wasLearned?`${before}/${WORD_TARGET} → ${wordCorrect(word)}/${WORD_TARGET} correct`:'';
   if(move)(session.moves??=[]).push(`${germanWord(word.de)} <span>${esc(move)}</span>`);
   if(!ok){
    session.missed?.push(`${germanWord(word.de)} ${speakButton(word.de)} — ${esc(word.en)}`);
    session.missedItems?.push(word);
   }
- }else if(session.type==='order'){
-  session.roundAnswered=(session.roundAnswered||0)+1;
+ }else if(kind==='order'){
+  logAnswer('x','order',ok);
   if(!ok){
-   const sentence=session.current.answer;
+   const sentence=current.answer;
    session.missed.push(`<span lang="de">${esc(sentence)}</span> ${speakButton(sentence)}${translationLine(GRAMMAR_EN[sentence])}`);
    session.missedItems.push(session.items[session.index]);
   }
- }else{
-  const id=session.rule.id;
-  // Extra retries do not consume exercises in the saved assessment deck.
-  if(!session.retry){
-   const wasPassed=ruleStatus(id).passed;
-   state.grammarProgress??={};
-   state.grammarProgress[id]=recordGrammarAnswer(state.grammarProgress[id],ok,id);
-   session.justPassed=!wasPassed&&ruleStatus(id).passed;
-   if(session.justPassed)bonusXp(XP_REWARDS.rulePassed);
+ }else if(kind==='unit'||kind==='dictation'){
+  // Optional practice: its own record and the answer log, never word ladders or grammar scores.
+  if(!session.retry&&session.index===session.items.length-1){
+   const key=kind==='unit'?'unit:'+session.unit.id:'dictation',[correct,answered,rounds]=state.practice?.[key]||[0,0,0];
+   (state.practice??={})[key]=[correct+session.roundCorrect,answered+session.roundAnswered,rounds+1];
   }
-  session.answered=(session.answered||0)+1;
-  $('#grammarProgress').innerHTML=grammarBar(ruleStatus(id));
+  logAnswer(kind==='unit'?'u':'d',kind==='unit'?session.unit.id:0,ok);
   if(!ok){
-   const {prompt='',answer:correct}=session.current,completed=completedSentence(prompt,correct),spoken=grammarSpeech(prompt,correct);
-   session.missed?.push((completed?`${completed} ${speakButton(spoken)}`:`<span lang="de">${esc(prompt)}</span> → <strong lang="de">${esc(correct)}</strong>`)+translationLine(grammarEnglish(prompt,correct)));
-   session.missedItems?.push(session.items[session.index]);
+   const item=session.items[session.index],text=kind==='dictation'?item.de:item.step==='word'?item.word.de:item.step==='cloze'?grammarSpeech(item.de,item.answer):item.accept[0];
+   session.missed.push(`<span lang="de">${esc(text)}</span> ${speakButton(text)}${translationLine(kind==='dictation'?item.en:item.step==='word'?item.word.en:item.en||item.task)}`);
+   session.missedItems.push(item);
   }
+ }else{
+  if(second)logAnswer('s',session.rule.id,ok);
+  else{recordGrammar(ok);if(!ok)noteMissedGrammar()}
+  $('#grammarProgress').innerHTML=topicMeter(session.rule.id,current.review);
  }
  if(button){
   button.classList.add(ok?'correct':'wrong');
@@ -680,15 +1024,18 @@ function answer(value,button){
  }
  document.querySelectorAll('.letter,#checkBuilt,#undoLetter,#clearLetters,#answerForm button,#typed').forEach(b=>b.disabled=true);
  const feedback=$('#feedback');feedback.className='feedback '+(ok?'good':'bad');
- feedback.innerHTML=`<div><strong>${slip?'Almost — mind the spelling':ok?'Richtig!':'Not quite'}</strong><br>${slip?`You typed <span lang="de">${esc(value.trim())}</span>. `:''}${answerFeedback(ok,value)}</div><button class="primary" id="next" title="Enter">Continue</button>`;
+ const heading=second?(ok?'Corrected':'Not quite'):slip?'Almost — mind the spelling':ok?'Richtig!':'Not quite';
+ feedback.innerHTML=`<div><strong>${heading}</strong><br>${second&&ok?'Right on the second try. Only the first try counts toward the score. ':''}${slip?`You typed <span lang="de">${esc(value.trim())}</span>. `:''}${answerFeedback(ok,value,grade)}${ok||current.why?'':mistakeNote(value)}</div><button class="primary" id="next" title="Enter">Continue</button>`;
  const ruleNote=$('#ruleNote');if(ruleNote)ruleNote.hidden=false;
- save();autoSpeak(session.type==='words'?session.current.word.de:grammarSpeech(session.current.prompt||'',session.current.answer));
- $('#next').onclick=()=>{session.index++;session.locked=false;({words:renderWordQuestion,order:renderOrderQuestion}[session.type]||renderRuleQuestion)()};
+ save();persistSession(session.index+1);autoSpeak(spokenAnswer());
+ $('#next').onclick=()=>{session.index++;session.locked=false;renderCurrent()};
  $('#next').focus?.({preventScroll:true});feedback.scrollIntoView?.({block:'nearest',behavior:'smooth'});
 }
 function bonusXp(reward){state.xp+=reward;session.roundXp=(session.roundXp||0)+reward}
 function countAnswer(ok,reward){
  state.answered++;
+ session.roundAnswered=(session.roundAnswered||0)+1;
+ if(session.type==='grammar')session.answered=(session.answered||0)+1;
  if(ok){state.correct++;session.roundCorrect++;session.roundXp=(session.roundXp||0)+reward;state.xp+=reward}
  state.activity[new Date().getDay()?new Date().getDay()-1:6]++;recordActivity();
 }
@@ -703,8 +1050,7 @@ function orderSentences(){
 }
 function startOrder(){const pool=orderSentences();startOrderRound(shuffle(pool).slice(0,8),pool)}
 function startOrderRound(items,pool,options={}){
- session={type:'order',pool,items,index:0,roundCorrect:0,roundAnswered:0,missed:[],missedItems:[],...options};
- renderOrderQuestion();
+ beginSession({type:'order',pool,items,index:0,roundCorrect:0,roundAnswered:0,missed:[],missedItems:[],...options});
 }
 function renderOrderQuestion(){
  if(session.index>=session.items.length)return finishSession();
@@ -734,8 +1080,7 @@ function matchBoards(){
 function startMatch(){
  const items=matchBoards();
  if(!items.length)return startWords();
- session={type:'match',items,index:0,roundCorrect:0,roundAnswered:0,missed:[],missedItems:[]};
- renderMatchBoard();
+ beginSession({type:'match',items,index:0,roundCorrect:0,roundAnswered:0,missed:[],missedItems:[]});
 }
 function renderMatchBoard(){
  if(session.index>=session.items.length)return finishSession();
@@ -752,7 +1097,7 @@ function pickMatch(button){
  current.pick=null;picked.classList.remove('selected');
  const ok=picked.dataset.id===button.dataset.id,german=picked.dataset.side==='de'?picked:button;
  const word=WORDS.find(w=>String(w.id)===german.dataset.id);
- countAnswer(ok,XP_REWARDS.choice);session.roundAnswered++;
+ countAnswer(ok,XP_REWARDS.choice);logAnswer('x','match',ok);
  if(ok){
   [picked,button].forEach(tile=>{tile.classList.remove('wrong');tile.classList.add('correct');tile.disabled=true});
   current.left--;autoSpeak(word.de);
@@ -767,14 +1112,61 @@ function pickMatch(button){
  feedback.innerHTML=`<div><strong>All matched!</strong></div><button class="primary" id="next" title="Enter">Continue</button>`;
  $('#next').onclick=()=>{session.index++;renderMatchBoard()};$('#next').focus?.({preventScroll:true});
 }
+// The round summary: the score, then mistakes and their retry, then what moved.
 function finishSession(){
  if(session.type==='grammar')return finishGrammar();
- const attempted=session.roundAnswered??session.items.length;
+ if(session.type!=='match')clearSession();
+ const {type}=session,attempted=session.roundAnswered??session.items.length;
  const allRight=attempted&&session.roundCorrect===attempted,mostlyRight=session.roundCorrect*5>=attempted*4;
- const {type}=session,unit={order:'sentences',match:'pairs'}[type]||'answers';
- content.innerHTML=`<div class="practice-wrap"><section class="practice session-end"><span class="eyebrow">${session.retry?'Mistake retry complete':'Round complete'}</span><h1>${!attempted?'All set.':session.retry&&allRight?'Mistakes revisited!':mostlyRight?'Sehr gut!':'Keep building.'}</h1><p class="intro">${attempted?`${session.roundCorrect} of ${attempted} ${unit} right · +${session.roundXp||0} XP.`:'No answers submitted.'}${session.skipped?` ${session.skipped} marked known without XP.`:''}</p>${movesList()}${savedNote()}${reviewList(session.missed||[])}<div class="session-actions">${retryButton()}<button class="${session.missedItems?.length?'secondary':'primary'}" id="again">${session.guided?'Another guided round':'Practise again'}</button><button class="secondary" id="done">Done</button></div></section></div>`;
- $('#again').onclick=()=>type==='order'?startOrder():type==='match'?startMatch():session.guided?startGuidedRound():startWords(session.pool);
- $('#done').onclick=()=>go(type==='order'?'grammar':session.guided?'today':'words');bindRetry();
+ const unitName={order:'sentences',match:'pairs'}[type]||'answers';
+ const eyebrow=session.retry?'Mistake retry complete':type==='guided'?'Today’s practice complete':type==='unit'?`Unit complete · ${esc(session.unit.title)}`:type==='dictation'?'Listening complete':'Round complete';
+ const grammarItems=type==='guided'&&!session.retry?session.items.filter(item=>item.rule):[];
+ const grammarRule=grammarItems[0]?.rule,review=Boolean(grammarItems[0]?.review);
+ const grammarSummary=grammarRule?`<p class="grammar-score"><span class="meter-label">${review?'Review':'Topic score'} · ${esc(grammarRule.title)}</span>${review?esc(reviewLine(grammarRule.id)):ruleScore(ruleStatus(grammarRule.id))}</p>`:'';
+ const optional=type==='unit'||type==='dictation'?'<p class="save-note">Optional practice: your word steps, checks and topic scores are unchanged.</p>':'';
+ const again={guided:'Next round',unit:'Practise this unit again',dictation:'Listen again'}[type]||'Practise again';
+ content.innerHTML=`<div class="practice-wrap"><section class="practice session-end"><span class="eyebrow">${eyebrow}</span><h1>${!attempted?'All set.':session.retry&&allRight?'Mistakes revisited!':mostlyRight?'Sehr gut!':'Keep building.'}</h1><p class="intro">${attempted?`${session.roundCorrect} of ${attempted} ${unitName} right first time · +${session.roundXp||0} XP.`:'No answers submitted.'}${session.skipped?` ${session.skipped} marked known without XP.`:''}</p>${reviewList(session.missed||[])}${movesList()}${grammarSummary}${optional}${savedNote()}${conversationCard()}<div class="session-actions">${retryButton()}<button class="${session.missedItems?.length?'secondary':'primary'}" id="again">${again}</button><button class="secondary" id="done">Done</button></div></section></div>`;
+ $('#again').onclick=()=>type==='order'?startOrder():type==='match'?startMatch():type==='guided'?startGuidedRound():type==='unit'?startUnit(session.unit.id):type==='dictation'?startDictation():session.weak?startWeakRound():startWords(session.pool);
+ $('#done').onclick=()=>go(type==='order'?'grammar':session.guided||type==='unit'||type==='dictation'?'today':session.weak?'progress':'words');bindRetry();bindConversation();
+}
+// A unit: a few of its words recalled (the ones you know best first, since a unit uses known words),
+// then gaps in context, sentences from English and a short conversation.
+function unitItems(unit){
+ const words=unit.words.map(de=>WORDS.find(word=>word.de===de)).filter(Boolean).sort((a,b)=>wordCorrect(b)-wordCorrect(a)).slice(0,UNIT_WORDS_ASKED);
+ return [...words.map(word=>({step:'word',word})),...unit.cloze.map(item=>({step:'cloze',...item})),...unit.build.map(item=>({step:'build',...item})),...unit.talk.map(item=>({step:'talk',...item}))];
+}
+function startUnit(id){const unit=UNITS.find(entry=>entry.id===id);if(unit)beginSession({type:'unit',unit,items:unitItems(unit),index:0,roundCorrect:0,roundAnswered:0,missed:[],missedItems:[]})}
+const UNIT_STEPS={word:'Words',cloze:'In context',build:'Say it in German',talk:'Conversation'};
+function renderUnitQuestion(){
+ if(session.index>=session.items.length)return finishSession();
+ const item=session.items[session.index],label=`<div class="prompt-label">${roundLabel()}${esc(session.unit.title)} · ${UNIT_STEPS[item.step]}</div>`,typedHint='Capitals and punctuation don’t matter · ae, oe, ue and ss accepted';
+ let body=label;
+ if(item.step==='word'){session.current={kind:'type',answer:item.word.de,word:item.word,vocab:true,strict:true};body+=promptBox(item.word.en)+(promptClue(item.word)?`<p class="prompt-hint">${esc(promptClue(item.word))}</p>`:'')+typedInput('Type in German…','Article optional, but a typed one must be right · ae, oe, ue and ss accepted')}
+ if(item.step==='cloze'){session.current={kind:'choice',answer:item.answer,prompt:item.de,why:item.why};body+=promptBox(item.de,'de')+choiceButtons(shuffle([item.answer,...item.options]),'de')}
+ if(item.step==='build'){session.current={kind:'type',answer:item.accept[0],sentences:item.accept};body+='<p class="prompt-hint">Write this in German:</p>'+promptBox(item.en)+typedInput('Type the German sentence…',typedHint)}
+ if(item.step==='talk'){session.current={kind:'type',answer:item.accept[0],sentences:item.accept};body+=`<div class="dialogue" id="prompt"><p class="npc" lang="de"><span class="npc-label" lang="en">They say</span>${esc(item.npc)} ${speakButton(item.npc)}</p><p class="translation" lang="en">${esc(item.npcEn)}</p><p class="task"><strong>Your turn:</strong> ${esc(item.task)}</p></div>`+typedInput('Reply in German…',typedHint)}
+ practiceShell(body);bindAnswerInputs();
+ if(item.step==='talk')autoSpeak(item.npc);
+}
+// Listening: familiar words and short sentences from topics you know, heard and typed.
+// The text stays out of the page until the answer is checked.
+const DICTATION_SIZE=8;
+function dictationItems(){
+ const words=shuffle(WORDS.filter(word=>wasPractised(word)&&!isWordKnown(word))).slice(0,DICTATION_SIZE/2).map(word=>({de:word.de,en:word.en,word}));
+ const short=shuffle(orderSentences().filter(({sentence})=>sentence.split(' ').length<=6));
+ const familiar=short.filter(({rule})=>ruleStatus(rule.id).attempts);
+ const count=DICTATION_SIZE-words.length;
+ const sentences=(familiar.length>=count?familiar:short).slice(0,count).map(({sentence})=>({de:sentence,en:GRAMMAR_EN[sentence]||''}));
+ return shuffle([...words,...sentences]);
+}
+function startDictation(){if(!canDictate())return renderToday();beginSession({type:'dictation',items:dictationItems(),index:0,roundCorrect:0,roundAnswered:0,missed:[],missedItems:[]})}
+function renderDictation(){
+ if(session.index>=session.items.length)return finishSession();
+ const item=session.items[session.index];
+ session.current={kind:'type',answer:item.de,word:item.word,vocab:Boolean(item.word),strict:true,dictation:item};
+ practiceShell(`<div class="prompt-label">${roundLabel()}Listening · type what you hear</div><div class="listen" id="prompt" role="group" aria-label="Listen to the German"><button class="primary listen-play" id="playAudio" type="button">${speakerIcon(false)} Play</button><button class="secondary" id="playSlow" type="button">Play slowly</button></div>${typedInput('Type what you hear…',item.word?'A word, article optional · ae, oe, ue and ss accepted':'A short sentence · capitals and punctuation don’t matter · ae, oe, ue and ss accepted')}`);
+ $('#playAudio').onclick=()=>speak(item.de);$('#playSlow').onclick=()=>speak(item.de,0.6);
+ bindAnswerInputs();speak(item.de);
 }
 // Keyboard shortcuts for practice: number keys answer, Enter continues, and
 // letter-building accepts typed letters with Backspace to undo.
@@ -827,7 +1219,7 @@ async function loadAccount(){
         const stored=JSON.parse(localStorage.getItem('wortwerk-guest-progress')||'null');
         state=stored?{...structuredClone(defaultState),...upgradeProgress(stored)}:structuredClone(defaultState);
         // Persist the upgrade through the normal save path so storage failures surface once.
-        if(stored&&(stored.xpVersion!==XP_VERSION||stored.grammarVersion!==GRAMMAR_VERSION||stored.vocabularyVersion!==VOCABULARY_VERSION))save();
+        if(stored&&(stored.xpVersion!==XP_VERSION||stored.grammarVersion!==GRAMMAR_VERSION||stored.vocabularyVersion!==VOCABULARY_VERSION)){scheduleLearnedWords();save()}
       }catch{state=structuredClone(defaultState)}
       $('#account').innerHTML='<a class="sound-toggle" href="/sign-in">Sign in<span class="account-register">&nbsp;/ Register</span></a>';
     }
@@ -848,7 +1240,8 @@ document.querySelectorAll('.nav-item').forEach(b=>b.onclick=()=>go(b.dataset.vie
 document.querySelectorAll('.brand').forEach(link=>link.onclick=event=>{event.preventDefault();go('today')});
 window.addEventListener('keydown',practiceKeys);
 window.addEventListener('click',event=>{const button=event.target?.closest?.('[data-speak]');if(button){event.preventDefault();speak(button.dataset.speak)}const link=event.target?.closest?.('[data-view-link]');if(link){event.preventDefault();go(link.dataset.viewLink)}});
-$('#soundBtn').onclick=()=>{state.sound=!state.sound;save();if(state.sound)speak('Ton an')};
+$('#soundBtn').onclick=toggleSound;
+const helpButton=$('#helpBtn');if(helpButton)helpButton.onclick=()=>go('help');
 if(speech){loadVoices();speech.addEventListener?.('voiceschanged',loadVoices)}
 window.addEventListener('beforeunload',event=>{if(dirty&&!draftSaved){event.preventDefault();event.returnValue=''}});
 window.addEventListener('online',()=>void reconnect());

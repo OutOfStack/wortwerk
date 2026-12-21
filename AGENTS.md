@@ -12,13 +12,15 @@ Guidance for coding agents. Commands are in `package.json` scripts, and toolchai
 - [`app/`](app/): thin React/Vinext shell holding no app state. `page.tsx` renders the chrome (sidebar, topbar, `#content`) and loads `/app.js`. `api/auth/[action]/route.ts` dispatches on the last path segment, and `api/progress/route.ts` saves progress. Routes reach D1 through `env.DB` from `cloudflare:workers`.
 - [`public/app.js`](public/app.js): the whole practice UI as imperative DOM code that re-renders `#content` from a global `state`. It also handles client progress, offline drafts and sync conflicts.
 - [`public/sw.js`](public/sw.js): offline cache. It tries the network first and passes `/api/` calls straight through.
-- Shared with the server: [`vocabulary.js`](public/vocabulary.js) (words, permanent IDs, `VOCABULARY_VERSION`), [`levels.js`](public/levels.js) (XP, ranks, `XP_VERSION`, `upgradeProgress`), [`grammar-progress.js`](public/grammar-progress.js) (scores, completion, `GRAMMAR_VERSION`, deterministic `exerciseDeck(rule, cycle)`) and [`grammar-config.js`](public/grammar-config.js) (round sizes, pass targets `ceil(n × 7/8)`). `lib/progress.ts` imports them to validate saves.
+- Shared with the server: [`vocabulary.js`](public/vocabulary.js) (words, permanent IDs, `VOCABULARY_VERSION`), [`levels.js`](public/levels.js) (XP, ranks, `XP_VERSION`, `upgradeProgress`), [`grammar-progress.js`](public/grammar-progress.js) (scores, completion, `GRAMMAR_VERSION`, deterministic `exerciseDeck(rule, cycle)`) and [`grammar-config.js`](public/grammar-config.js) (round sizes, pass targets `ceil(n × 7/8)`). Also shared: [`word-reviews.js`](public/word-reviews.js) (FSRS spaced checks over the vendored [`ts-fsrs.js`](public/ts-fsrs.js), whose SHA-256 is pinned in `tests/word-reviews.test.mjs`; don't edit it by hand), [`answer-log.js`](public/answer-log.js) (append-only answer log, deduplicated by entry ID) and [`units.js`](public/units.js) (practical units; IDs are permanent `practice` keys). `lib/progress.ts` imports them to validate saves.
 - Grammar content in `public/`:
   - [`grammar.js`](public/grammar.js), [`grammar-topics.js`](public/grammar-topics.js) and [`grammar-more.js`](public/grammar-more.js): first-round exercises in curated order.
   - [`grammar-extra.js`](public/grammar-extra.js): exercises mixed into later rounds.
   - [`grammar-options.js`](public/grammar-options.js): distractors.
   - [`grammar-theory.js`](public/grammar-theory.js): theory cards, plus `GENDER_CUES` and `genderTip()`. More theory lives in `grammar-topics.js` and `grammar-more.js`.
   - [`grammar-translations.js`](public/grammar-translations.js): English sentence translations.
+- Optional practice (units, listening, match pairs, word order) must never change word ladders, checks or grammar assessments. It earns XP and counts toward activity. Units and listening track completed rounds in `practice`.
+- [`public/scenes.js`](public/scenes.js): client-only conversation scenes for the round summary. Scene word lists use exact `de` forms from `vocabulary.js`, which `tests/scenes.test.mjs` checks.
 - [`lib/`](lib/): hand-rolled auth in `auth.ts`, `auth-handlers.ts` and `password.ts` (scrypt hashes, sessions stored as hashes, origin checks, D1 rate limits). [`progress.ts`](lib/progress.ts) stores one JSON snapshot per user, validated with zod, and rejects stale revisions and mismatched versions.
 - [`db/schema.ts`](db/schema.ts) and [`drizzle/`](drizzle/): Drizzle schema and ordered migrations.
 - [`scripts/worker-env.mjs`](scripts/worker-env.mjs) sets paths that Wrangler captures when it loads, so `vite.config.ts` imports it first. [`scripts/deploy-cloudflare.mjs`](scripts/deploy-cloudflare.mjs) runs build, migrations and deploy.
@@ -26,6 +28,7 @@ Guidance for coding agents. Commands are in `package.json` scripts, and toolchai
   - `auth.test.mjs` runs `auth-worker.ts` in Miniflare against an in-memory D1 with the real migrations.
   - `progress-client.test.mjs` strips the imports from `app.js` and runs it in `node:vm`; call internals with `app.evaluate(...)`.
   - `legacy-word-ids.json` pins historical word IDs.
+  - `word-reviews.test.mjs`, `answer-log.test.mjs`, `units.test.mjs` and `scenes.test.mjs` test the shared modules directly.
 
 ## Do
 

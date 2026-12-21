@@ -4,7 +4,9 @@ import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { WORDS } from '../public/vocabulary.js';
-import { RULE_IDS, ruleTarget } from '../public/grammar-progress.js';
+import { RULE_IDS, ruleTarget, GRAMMAR_VERSION } from '../public/grammar-progress.js';
+import { VOCABULARY_VERSION } from '../public/vocabulary.js';
+import { cardFromLegacy } from '../public/word-reviews.js';
 
 const require = createRequire(import.meta.url);
 // Wrangler already owns these exact runtime/testing dependencies.
@@ -13,7 +15,9 @@ const { Miniflare } = wranglerRequire('miniflare');
 const { build } = wranglerRequire('esbuild');
 const origin = 'https://wortwerk.test';
 const password = 'Blue-Coffee9!';
-const progress = { xp: 1, xpVersion: 2, vocabularyVersion: 2, knownWordIds: [], answered: 1, correct: 1, wordMastery: { '0': 35 }, grammarVersion: 3, grammarProgress: {}, streak: 1, sound: true, activity: [1,0,0,0,0,0,0] };
+// Loading fills the review records that version 3 vocabulary and version 4 grammar add.
+const loaded = saved => ({ wordCards: {}, grammarReviews: {}, ...saved });
+const progress = { xp: 1, xpVersion: 2, vocabularyVersion: 3, knownWordIds: [], answered: 1, correct: 1, wordMastery: { '0': 35 }, grammarVersion: 4, grammarProgress: {}, streak: 1, sound: true, activity: [1,0,0,0,0,0,0] };
 
 test('accounts, password policy, protected progress, rate limits and revocable sessions in Workers', async () => {
   const output = await build({ entryPoints: ['tests/auth-worker.ts'], bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022' });
@@ -60,7 +64,7 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     assert.equal((await call('/api/auth/me', undefined, a.cookie)).result.user.id, a.result.user.id);
     const save = { userId: a.result.user.id, revision: 0, progress };
     assert.equal((await call('/api/progress', save, a.cookie)).response.status, 200);
-    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, { ...progress, wordCorrectCounts: {} }, 'older progress loads without losing existing scores');
+    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, loaded({ ...progress, wordCorrectCounts: {} }), 'older progress loads without losing existing scores');
     const countedProgress = { ...progress, wordCorrectCounts: { '0': 8, '1': 3 } };
     assert.equal((await call('/api/progress', { ...save, revision: 1, progress: countedProgress }, a.cookie)).response.status, 200);
     assert.equal((await call('/api/progress', { ...save, revision: 2, progress: { ...countedProgress, wordCorrectCounts: { '0': 9 } } }, a.cookie)).response.status, 400);
@@ -72,7 +76,7 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     const login = await call('/api/auth/login', { email: 'ALICE@example.test', password });
     assert.equal(login.response.status, 200);
     assert.notEqual(login.cookie, a.cookie);
-    assert.deepEqual((await call('/api/progress', undefined, login.cookie)).result.progress, countedProgress, 'per-word counts survive signing out and back in');
+    assert.deepEqual((await call('/api/progress', undefined, login.cookie)).result.progress, loaded(countedProgress), 'per-word counts survive signing out and back in');
     const token = login.cookie.split('=')[1];
     assert.ok(await db.prepare('SELECT token_hash FROM auth_sessions WHERE token_hash = ?').bind(createHash('sha256').update(token).digest('hex')).first());
     assert.equal((await call('/api/auth/logout', {}, login.cookie, { origin: 'https://evil.test' })).response.status, 403);
@@ -95,7 +99,7 @@ test('accounts, password policy, protected progress, rate limits and revocable s
       streakFreezeDay: '2026-02-14',
     };
     assert.equal((await call('/api/progress', { ...save, revision: 2, progress: expandedProgress }, a.cookie)).response.status, 200);
-    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, expandedProgress, 'every new word can be saved and reloaded');
+    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, loaded(expandedProgress), 'every new word can be saved and reloaded');
     for (const key of ['wordMastery', 'wordCorrectCounts']) {
       assert.equal((await call('/api/progress', { ...save, revision: 3, progress: { ...expandedProgress, [key]: { '999999': 1 } } }, a.cookie)).response.status, 400, 'unknown word IDs remain invalid');
     }
@@ -112,7 +116,7 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     const upgraded = (await call('/api/progress', undefined, a.cookie)).result;
     assert.equal(upgraded.progress.xp, 50);
     assert.equal(upgraded.progress.xpVersion, 2);
-    assert.equal(upgraded.progress.grammarVersion, 3);
+    assert.equal(upgraded.progress.grammarVersion, GRAMMAR_VERSION);
     assert.deepEqual(upgraded.progress.grammarProgress, {});
     assert.equal('ruleMastery' in upgraded.progress, false);
     assert.deepEqual(upgraded.progress.wordCorrectCounts, expandedProgress.wordCorrectCounts);
@@ -151,15 +155,15 @@ test('accounts, password policy, protected progress, rate limits and revocable s
       }])),
     };
     const allRulesPayload = { ...save, revision: 6, progress: allRulesProgress };
-    assert.ok(Buffer.byteLength(JSON.stringify(allRulesPayload)) < 131_072, 'all grammar histories and vocabulary must fit the save limit');
+    assert.ok(Buffer.byteLength(JSON.stringify(allRulesPayload)) < 524_288, 'all grammar histories and vocabulary must fit the save limit');
     assert.equal((await call('/api/progress', allRulesPayload, a.cookie)).response.status, 200);
-    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, allRulesProgress, 'all added topics retain their histories and passed status');
+    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, loaded(allRulesProgress), 'all added topics retain their histories and passed status');
     const oldWindowProgress = { ...allRulesProgress, grammarVersion: 1, grammarProgress: {
       sein: { answers: Array(80).fill(true), attempts: 95, passed: true },
     } };
     await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify(oldWindowProgress), a.result.user.id).run();
     const shortened = (await call('/api/progress', undefined, a.cookie)).result.progress;
-    assert.equal(shortened.grammarVersion, 3);
+    assert.equal(shortened.grammarVersion, GRAMMAR_VERSION);
     assert.equal(shortened.xp, oldWindowProgress.xp);
     assert.equal(shortened.grammarProgress.sein.answers.length, size);
     assert.equal(shortened.grammarProgress.sein.attempts, 95);
@@ -174,7 +178,7 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     } };
     await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify(smallerWindows), a.result.user.id).run();
     const expanded = (await call('/api/progress', undefined, a.cookie)).result.progress;
-    assert.equal(expanded.grammarVersion, 3);
+    assert.equal(expanded.grammarVersion, GRAMMAR_VERSION);
     assert.deepEqual(expanded.grammarProgress, smallerWindows.grammarProgress, 'expansion preserves real histories and past achievements');
     assert.equal((await call('/api/progress', { ...save, revision: 8, progress: smallerWindows }, a.cookie)).response.status, 409, 'old tabs must reload the larger exercise sets');
     assert.equal((await call('/api/progress', { ...save, revision: 8, progress: expanded }, a.cookie)).response.status, 200, 'short migrated histories can still be saved');
@@ -197,20 +201,49 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress.knownWordIds, restoredWord.knownWordIds);
     await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify(oldVocabulary), a.result.user.id).run();
     const migratedVocabulary = (await call('/api/progress', undefined, a.cookie)).result.progress;
-    assert.equal(migratedVocabulary.vocabularyVersion, 2);
+    assert.equal(migratedVocabulary.vocabularyVersion, VOCABULARY_VERSION);
     assert.deepEqual(migratedVocabulary.knownWordIds, []);
     assert.equal(migratedVocabulary.xp, growing.xp);
 
-    const reviewed = { ...restoredWord, wordReviews: { '0': [20400, 3] } };
-    assert.equal((await call('/api/progress', { ...save, revision: 11, progress: { ...reviewed, wordReviews: { '0': [20400, 4] } } }, a.cookie)).response.status, 400, 'review steps stop at the last interval');
-    assert.equal((await call('/api/progress', { ...save, revision: 11, progress: { ...reviewed, vocabularyVersion: 1 } }, a.cookie)).response.status, 409, 'tabs without spaced checks must reload');
+    // Version 3 saves FSRS cards; the fixed-step checks of version 2 are read and converted, never saved.
+    const card = [20400, 8.5, 5.3, 20395, 2, 0];
+    const reviewed = { ...restoredWord, wordCards: { '0': card } };
+    for (const wordCards of [{ '0': [20400, 3] }, { '0': [20390, 8.5, 5.3, 20395, 2, 0] }, { '0': [20800, 8.5, 5.3, 20395, 2, 0] }, { '0': [20400, 8.5, 11, 20395, 2, 0] }, { '999999': card }]) {
+      assert.equal((await call('/api/progress', { ...save, revision: 11, progress: { ...reviewed, wordCards } }, a.cookie)).response.status, 400, 'cards are complete, ordered and within a year');
+    }
+    assert.equal((await call('/api/progress', { ...save, revision: 11, progress: { ...reviewed, wordReviews: { '0': [20400, 3] } } }, a.cookie)).response.status, 400, 'current saves never carry old checks');
+    for (const version of [1, 2]) assert.equal((await call('/api/progress', { ...save, revision: 11, progress: { ...reviewed, vocabularyVersion: version } }, a.cookie)).response.status, 409, 'tabs without FSRS checks must reload');
     assert.equal((await call('/api/progress', { ...save, revision: 11, progress: reviewed }, a.cookie)).response.status, 200);
-    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress.wordReviews, reviewed.wordReviews);
-    await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify({ ...reviewed, vocabularyVersion: 1 }), a.result.user.id).run();
+    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress.wordCards, reviewed.wordCards);
+    const legacyChecks = { ...restoredWord, vocabularyVersion: 2, wordReviews: { '0': [20400, 3], '1': [20410, 0] } };
+    delete legacyChecks.wordCards;
+    await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify(legacyChecks), a.result.user.id).run();
     const upgradedReviews = (await call('/api/progress', undefined, a.cookie)).result.progress;
-    assert.equal(upgradedReviews.vocabularyVersion, 2, 'version 1 progress still loads');
-    assert.deepEqual(upgradedReviews.wordReviews, reviewed.wordReviews);
+    assert.equal(upgradedReviews.vocabularyVersion, VOCABULARY_VERSION, 'version 2 progress still loads');
+    assert.equal('wordReviews' in upgradedReviews, false);
+    assert.deepEqual(upgradedReviews.wordCards, { '0': cardFromLegacy([20400, 3]), '1': cardFromLegacy([20410, 0]) }, 'due days survive the move to FSRS');
+    assert.equal(upgradedReviews.wordCards['1'][0], 20410);
 
+    // The answer log, grammar reviews and optional practice records are validated like the rest.
+    const logged = { ...upgradedReviews, answerLog: [['a1b2c3d4', 29_000_000, 'w', 0, 1, 2], ['a1b2c3d5', 29_000_001, 'g', 'sein', 0, 0]],
+      grammarReviews: {}, practice: { dictation: [5, 8, 1], 'unit:cafe': [9, 11, 1] } };
+    assert.equal((await call('/api/progress', { ...save, revision: 12, progress: logged }, a.cookie)).response.status, 200);
+    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, logged, 'log and practice records survive a reload');
+    for (const invalid of [
+      { answerLog: [logged.answerLog[0], logged.answerLog[0]] },
+      { answerLog: [['short', 1, 'w', 0, 1, 0]] },
+      { answerLog: [['a1b2c3d4', 1, 'q', 0, 1, 0]] },
+      { answerLog: [['a1b2c3d4', 1, 'w', 999999, 1, 0]] },
+      { answerLog: [['a1b2c3d4', 1, 'g', 'cafe', 1, 0]] },
+      { answerLog: [['a1b2c3d4', 1, 'u', 'cafe', 1, 1]] },
+      { grammarProgress: {}, grammarReviews: { sein: [20400, 0, '10'] } },
+      { wordCards: { '0': [20400, 0, 5, 20395, 1, 0] } },
+      { wordCards: { '0': [20400, 3, 5, 20395, 1, 1] } },
+      { practice: { 'unit:moon': [1, 1, 1] } },
+      { practice: { dictation: [9, 8, 1] } },
+      { grammarReviews: { sein: [20400, 9, ''] } },
+      { grammarReviews: { sein: [20400, 0, '012'] } },
+    ]) assert.equal((await call('/api/progress', { ...save, revision: 13, progress: { ...logged, ...invalid } }, a.cookie)).response.status, 400, JSON.stringify(invalid));
 
   } finally { await mf.dispose(); }
 });

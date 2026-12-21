@@ -2,6 +2,7 @@
 // and CEFR proficiency. Keep thresholds stable when adding learning content.
 import { upgradeGrammar } from './grammar-progress.js';
 import { VOCABULARY_VERSION } from './vocabulary.js';
+import { upgradeWordReviews } from './word-reviews.js';
 
 // Recognition (choosing an option or building from given letters) earns 1 XP;
 // recalling and typing the answer earns 2. Learning a word and passing a grammar
@@ -20,7 +21,7 @@ export function rescaleLegacyXp(xp, version) {
 
 // Stored progress is upgraded to the current XP rules exactly once, on read.
 export function upgradeProgress(progress) {
-  return upgradeGrammar({ ...progress, vocabularyVersion: VOCABULARY_VERSION, knownWordIds: progress.knownWordIds || [], xp: rescaleLegacyXp(progress.xp, progress.xpVersion), xpVersion: XP_VERSION });
+  return upgradeWordReviews(upgradeGrammar({ ...progress, vocabularyVersion: VOCABULARY_VERSION, knownWordIds: progress.knownWordIds || [], xp: rescaleLegacyXp(progress.xp, progress.xpVersion), xpVersion: XP_VERSION }));
 }
 
 // Nine materials with three steps each, one per level; German names double as vocabulary.

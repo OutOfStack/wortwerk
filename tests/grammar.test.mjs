@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { RULES } from '../public/grammar.js';
 import { WORDS } from '../public/vocabulary.js';
 import { THEORY, genderTip } from '../public/grammar-theory.js';
-import { RULE_IDS, ruleTarget, recordGrammarAnswer, grammarStatus, exerciseDeck } from '../public/grammar-progress.js';
+import { RULE_IDS, ruleTarget, recordGrammarAnswer, grammarStatus, exerciseDeck, GRAMMAR_VERSION } from '../public/grammar-progress.js';
 import { upgradeProgress } from '../public/levels.js';
 
 test('every grammar rule has its configured number of distinct exercises with one answer option', () => {
@@ -131,7 +131,7 @@ test('grammar migration preserves current XP and word counts without fabricating
   const old = { xp: 157, xpVersion: 2, ruleMastery: { sein: 95 }, wordCorrectCounts: { 0: 8 } };
   const upgraded = upgradeProgress(old);
   assert.equal(upgraded.xp, 157);
-  assert.equal(upgraded.grammarVersion, 3);
+  assert.equal(upgraded.grammarVersion, GRAMMAR_VERSION);
   assert.deepEqual(upgraded.grammarProgress, {});
   assert.deepEqual(upgraded.wordCorrectCounts, old.wordCorrectCounts);
   assert.equal('ruleMastery' in upgraded, false);
@@ -181,7 +181,7 @@ test('expanded topics retain short histories and earned passes while unpassed hi
     perfect: { answers: [...Array(6).fill(false), ...Array(34).fill(true)], attempts: 120, passed: false },
   } };
   const upgraded = upgradeProgress(old);
-  assert.equal(upgraded.grammarVersion, 3);
+  assert.equal(upgraded.grammarVersion, GRAMMAR_VERSION);
   assert.equal(upgraded.xp, old.xp);
   assert.deepEqual(upgraded.grammarProgress, old.grammarProgress);
   assert.deepEqual(upgradeProgress(upgraded), upgraded);

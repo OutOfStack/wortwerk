@@ -1,6 +1,14 @@
 import { RULE_IDS, ruleTarget } from './grammar-config.js';
 export { RULE_IDS, ruleTarget } from './grammar-config.js';
-export const GRAMMAR_VERSION = 3;
+// Version 4 adds review records for passed topics (grammarReviews).
+export const GRAMMAR_VERSION = 4;
+// A passed topic comes back for a short review: 7 days after the pass, then 21, 60 and 120 days
+// apart while reviews go well. A review set that goes badly brings it back in REVIEW_RETRY_DAYS.
+// Reviews never touch the topic's assessment window, deck position or its permanent pass.
+export const GRAMMAR_REVIEW_DAYS = [7, 21, 60, 120];
+export const REVIEW_SET = 3;
+export const REVIEW_RETRY_DAYS = 3;
+export const REVIEW_RECENT = 12;
 
 export function grammarStatus(progress, id) {
   const { size, target } = ruleTarget(id);
@@ -51,13 +59,37 @@ export function recordGrammarAnswer(progress, correct, id) {
   };
 }
 
+// A review record is [due day, step, recent review answers as a string of 1s and 0s, newest last].
+export function firstReview(today) { return [today + GRAMMAR_REVIEW_DAYS[0], 0, '']; }
+
+// One review answer joins the recent record; the schedule waits for the whole set.
+export function recordReviewAnswer(entry, correct) {
+  const [due, step, recent] = entry;
+  return [due, step, (recent + (correct ? '1' : '0')).slice(-REVIEW_RECENT)];
+}
+
+// After a full set: two of three right moves the review a step further; otherwise it returns soon.
+export function finishReviewSet(entry, answers, today) {
+  const [, step, recent] = entry;
+  const held = answers.filter(Boolean).length * 3 >= answers.length * 2;
+  const next = held ? Math.min(step + 1, GRAMMAR_REVIEW_DAYS.length - 1) : 0;
+  return [today + (held ? GRAMMAR_REVIEW_DAYS[next] : REVIEW_RETRY_DAYS), next, recent];
+}
+
+export function reviewStrength(entry) {
+  const recent = entry?.[2] || '';
+  return { correct: [...recent].filter(mark => mark === '1').length, answered: recent.length };
+}
+
 export function upgradeGrammar(progress) {
   const grammarProgress = Object.fromEntries(Object.entries(progress.grammarProgress || {}).filter(([id]) => RULE_IDS.includes(id)).map(([id, entry]) => {
     const { size, target } = ruleTarget(id);
     const answers = entry.answers.slice(-size);
     return [id, { ...entry, answers, passed: entry.passed || (answers.length === size && answers.filter(Boolean).length >= target) }];
   }));
-  const upgraded = { ...progress, grammarVersion: GRAMMAR_VERSION, grammarProgress };
+  // Reviews only exist for passed topics; older progress has none and gets them on the device (app.js).
+  const grammarReviews = Object.fromEntries(Object.entries(progress.grammarReviews || {}).filter(([id]) => grammarProgress[id]?.passed));
+  const upgraded = { ...progress, grammarVersion: GRAMMAR_VERSION, grammarProgress, grammarReviews };
   // The old weighted percentage has no individual answer history to migrate.
   delete upgraded.ruleMastery;
   return upgraded;
