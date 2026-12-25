@@ -225,7 +225,8 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     assert.equal(upgradedReviews.wordCards['1'][0], 20410);
 
     // The answer log, grammar reviews and optional practice records are validated like the rest.
-    const logged = { ...upgradedReviews, answerLog: [['a1b2c3d4', 29_000_000, 'w', 0, 1, 2], ['a1b2c3d5', 29_000_001, 'g', 'sein', 0, 0]],
+    const logged = { ...upgradedReviews, answerLog: [['a1b2c3d4', 29_000_000, 'w', 0, 1, 2], ['a1b2c3d5', 29_000_001, 'g', 'sein', 0, 0],
+      ['a1b2c3d6', 29_000_002, 'x', 'cafe', 1, 0], ['a1b2c3d7', 29_000_003, 'x', 'cafe-reading', 0, 0]],
       grammarReviews: {}, practice: { dictation: [5, 8, 1], 'unit:cafe': [9, 11, 1] } };
     assert.equal((await call('/api/progress', { ...save, revision: 12, progress: logged }, a.cookie)).response.status, 200);
     assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, logged, 'log and practice records survive a reload');
@@ -236,6 +237,7 @@ test('accounts, password policy, protected progress, rate limits and revocable s
       { answerLog: [['a1b2c3d4', 1, 'w', 999999, 1, 0]] },
       { answerLog: [['a1b2c3d4', 1, 'g', 'cafe', 1, 0]] },
       { answerLog: [['a1b2c3d4', 1, 'u', 'cafe', 1, 1]] },
+      { answerLog: [['a1b2c3d4', 1, 'x', 'unknown', 1, 0]] },
       { grammarProgress: {}, grammarReviews: { sein: [20400, 0, '10'] } },
       { wordCards: { '0': [20400, 0, 5, 20395, 1, 0] } },
       { wordCards: { '0': [20400, 3, 5, 20395, 1, 1] } },

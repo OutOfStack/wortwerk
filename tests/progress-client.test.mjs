@@ -14,8 +14,9 @@ import { pickScene, scenePrompt, SCENES } from '../public/scenes.js';
 import * as wordReviews from '../public/word-reviews.js';
 import * as answerLog from '../public/answer-log.js';
 import { UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence } from '../public/units.js';
+import { LESSONS } from '../public/practice.js';
 
-const source = (await readFile('public/app.js', 'utf8')).replace(/^import .* from '\.\/(vocabulary|levels|grammar|grammar-progress|grammar-theory|grammar-translations|topic-icons|scenes|word-reviews|answer-log|units)\.js';\n/gm, '');
+const source = (await readFile('public/app.js', 'utf8')).replace(/^import .* from '\.\/(vocabulary|levels|grammar|grammar-progress|grammar-theory|grammar-translations|topic-icons|scenes|word-reviews|answer-log|units|practice)\.js';\n/gm, '');
 const empty = () => ({ xp: 0, xpVersion: 2, vocabularyVersion: VOCABULARY_VERSION, knownWordIds: [], answered: 0, correct: 0, wordMastery: {}, grammarVersion: 3, grammarProgress: {}, streak: 1, sound: true, activity: [0,0,0,0,0,0,0] });
 const user = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'alice@example.test' };
 const response = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
@@ -220,14 +221,14 @@ function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {},
     children: [], label: '', innerHTML: '', classList: { add() {}, remove() {}, toggle() {} },
     style: { setProperty() {} }, setAttribute() {}, replaceChildren() {}, prepend() {},
     get textContent() { return this.label; },
-    set textContent(value) { this.label = value; this.children = []; },
+    set textContent(value) { this.label = value; this.innerHTML = ''; this.children = []; },
     append(child) { this.children.push(child); },
   });
   const storage = options.storage ?? new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)], ...Object.entries(stored)]);
   const context = vm.createContext({
     structuredClone, TextEncoder, setTimeout, clearTimeout, fetch, crypto: 'crypto' in options ? options.crypto : { randomUUID }, confirm: options.confirm,
     ...levels, ...grammar, RULES, THEORY, genderTip, GRAMMAR_EN, topicIcon, pickScene, scenePrompt, SCENES, VOCABULARY_VERSION,
-    ...wordReviews, ...answerLog, UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence,
+    ...wordReviews, ...answerLog, UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence, LESSONS,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
     localStorage: { get length() { return storage.size; }, key: i => [...storage.keys()][i], getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     window: { addEventListener() {}, ...windowExtras }, location: { assign() {} },
@@ -1176,6 +1177,8 @@ test('a wrong article shows the gender clue for that noun, in grammar and vocabu
   app.evaluate("const q=RULES.find(r=>r.id==='articles').qs.find(([prompt])=>prompt.startsWith('___ Küche '));session={type:'grammar',rule:RULES.find(r=>r.id==='articles'),current:{kind:'choice',prompt:q[0],answer:q[1]}}");
   assert.match(app.evaluate('answerFeedback(false)'), /Tip: Most nouns ending in ‑e → die\./);
   assert.doesNotMatch(app.evaluate('answerFeedback(true)'), /Tip:/);
+  app.evaluate("const cherry=session.rule.extra.find(([prompt])=>prompt.startsWith('___ Kirsche '));session.current={kind:'choice',prompt:cherry[0],answer:cherry[1]}");
+  assert.match(app.evaluate('answerFeedback(false)'), /Tip: Most nouns ending in ‑e → die\./);
   app.evaluate("const w=WORDS.find(word=>word.de==='das Wohnzimmer');session={type:'words',current:{...wordForm(w,5),word:w}}");
   assert.match(app.evaluate('answerFeedback(false)'), /Tip: Wohn·zimmer: a compound noun/);
   const theory = app.evaluate("ruleTheory(RULES.find(r=>r.id==='accusative'))");
@@ -1627,6 +1630,107 @@ const voice = () => {
   const speechSynthesis = { getVoices: () => [{ lang: 'de-DE', name: 'Deutsch' }], cancel() {}, speak: utterance => spoken.push(utterance), addEventListener() {} };
   return { spoken, extras: { speechSynthesis, SpeechSynthesisUtterance } };
 };
+
+test('short lessons earn XP, show the evidence after answering and leave assessments alone', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  const records = () => app.evaluate('JSON.stringify([state.wordMastery,state.wordCorrectCounts,state.wordCards,state.grammarProgress,state.grammarReviews,state.practice])');
+  const before = records();
+  let answers = 0, xp = 0;
+  for (const [id, lesson] of Object.entries(LESSONS)) {
+    assert.ok(app.elements.get('#content').innerHTML.includes(`data-start="${id}"`));
+    app.evaluate(`startExtra('${id}')`);
+    for (const item of lesson.items) {
+      const question = app.elements.get('#content').innerHTML;
+      if (item.clip) {
+        assert.ok(!question.includes(item.de));
+        assert.ok((await readFile(`public/audio/cafe-${item.clip}.mp3`)).length > 1000);
+      }
+      if (item.options) assert.equal(new Set([item.answer, ...item.options]).size, item.options.length + 1);
+      if (item.evidence) {
+        assert.ok(question.includes(lesson.text));
+        assert.ok(!question.includes('<mark>'));
+        assert.ok(lesson.text.includes(item.evidence));
+      }
+      if (item.error) {
+        app.evaluate("session.current.selected='Ich'");
+        assert.equal(app.evaluate("matchesAnswer('bin')"), false);
+        app.evaluate("session.current.selected='habe'");
+      }
+      const expected = item.gaps ? item.gaps.join(' ') : item.answer;
+      app.evaluate(`answer(${JSON.stringify(expected)});answer('twice')`);
+      assert.equal(app.elements.get('#feedback').className, 'feedback good');
+      if (item.clip) assert.ok(app.elements.get('#feedback').innerHTML.includes(item.de));
+      if (item.evidence) assert.ok(app.elements.get('#passage').innerHTML.includes(`<mark>${item.evidence}</mark>`));
+      answers++;
+      xp += item.options || item.gaps ? 1 : 2;
+      app.elements.get('#next').onclick();
+    }
+    assert.equal(app.evaluate('savedSession()'), null);
+    app.elements.get('#done').onclick();
+  }
+  assert.equal(app.evaluate('state.answered'), answers);
+  assert.equal(app.evaluate('state.xp'), xp);
+  assert.equal(app.evaluate('state.answerLog.every(entry=>entry[2]==="x" && LESSONS[entry[3]])'), true);
+  assert.equal(records(), before);
+});
+
+test('café recordings replay slowly, stop on exit and resume at the next question with mistakes to retry', async () => {
+  const played = [];
+  class Audio {
+    constructor(url) { this.url = url; }
+    async play() { played.push(this); }
+    pause() { this.paused = true; }
+  }
+  const app = boot(async () => response({ user: null }), empty(), { Audio });
+  await settle();
+  app.evaluate("startExtra('cafe')");
+  app.elements.get('#playSlow').onclick();
+  assert.equal(played[0].url, '/audio/cafe-1.mp3');
+  assert.equal(played[0].paused, true);
+  assert.equal(played[1].playbackRate, 0.75);
+  app.elements.get('#readInstead').onclick();
+  assert.ok(app.elements.get('#audioStatus').innerHTML.includes(LESSONS.cafe.items[0].de));
+  app.evaluate("answer('Coffee');exitSession();resumeSession()");
+  assert.equal(app.evaluate('state.answerLog[0][3]'), 'cafe-reading');
+  assert.equal(played.at(-1).url, '/audio/cafe-2.mp3');
+  app.evaluate('exitSession()');
+  assert.equal(played.at(-1).paused, true);
+  app.evaluate('resumeSession();finishSession();retryMistakes()');
+  assert.equal(played.at(-1).url, '/audio/cafe-1.mp3');
+  assert.equal(app.evaluate('session.items.length'), 1);
+  app.evaluate('answer(session.current.answer)');
+  app.elements.get('#playSlow').onclick();
+  app.elements.get('#next').onclick();
+  assert.equal(played.at(-1).paused, true, 'the last replay stops at the summary');
+});
+
+test('failed replay never replaces the café transcript in reading mode', async () => {
+  for (const name of ['NotAllowedError', 'NotSupportedError']) {
+    class Audio { async play() { throw Object.assign(new Error(), { name }); } pause() {} }
+    const app = boot(async () => response({ user: null }), empty(), { Audio });
+    await settle();
+    app.evaluate("startExtra('cafe')");
+    app.elements.get('#readInstead').onclick();
+    app.elements.get('#playSlow').onclick();
+    await settle();
+    assert.ok(app.elements.get('#audioStatus').innerHTML.includes(LESSONS.cafe.items[0].de), name);
+  }
+});
+
+test('missing recordings fall back to German speech or offer reading without giving away the text', async () => {
+  const { extras, spoken } = voice();
+  class Audio { async play() { throw new Error('offline'); } pause() {} }
+  for (const device of [extras, {}]) {
+    const app = boot(async () => response({ user: null }), empty(), { ...device, Audio });
+    await settle();
+    app.evaluate("startExtra('cafe')");
+    await settle();
+    if (device === extras) assert.equal(spoken.at(-1).text, LESSONS.cafe.items[0].de);
+    else assert.match(app.elements.get('#audioStatus').textContent, /Read instead/);
+    assert.ok(!app.elements.get('#content').innerHTML.includes(LESSONS.cafe.items[0].de));
+  }
+});
 
 test('today’s round caps words in progress, takes missed words first and shows the checks that wait', async () => {
   const app = boot(async () => response({ user: null }), empty());

@@ -1,28 +1,51 @@
 # Backlog
 
-Larger changes that move Wortwerk toward evidence-based learning-app practice. Each would need its own design and migration plan.
+**[Phase 1B](practice-roadmap.md#phase-1b-content-expansion) is the next practice milestone.** Account work can proceed independently. See the [README](../README.md#what-is-implemented) for current features and the [practice roadmap](practice-roadmap.md) for examples and proposed targets.
 
-## Learning engine
+## Practice and content
 
-- **Answer log.** Add an append-only `review_events` table (client UUID as primary key, `ON CONFLICT DO NOTHING`, batched once per round). Progress is currently a single JSON snapshot, so past answers can't be replayed. The log is what makes the next two items possible.
-- **FSRS scheduling.** Replace the fixed 3/7/21/60-day checks with FSRS (`ts-fsrs`, default weights, desired retention 0.85–0.90). Rebuild word state from the answer log.
-- **Grammar reviews.** Passed grammar topics never come back. Mix a few items from passed topics into later sessions on the same schedule as words.
-- **Missing umlauts in grammar answers.** Typed grammar answers accept a plain vowel for ä/ö/ü, so *Apfel* passes for the plural *Äpfel*, *großer* for *größer*, and *konnen* for *können* (186 typed grammar answers). The vocabulary tests treat this as intended, so decide whether grammar should accept only ae/oe/ue.
+- **[Phase 1B. Expand the exercise banks](practice-roadmap.md#phase-1b-content-expansion).** Grow to 50 listening questions, 100 sentence exercises and 20 readings, including the pilot. Review German, audio, answer choices and factual sources before publishing each batch.
+- **[Phase 1C. Select exercises](practice-roadmap.md#phase-1c-exercise-selection).** After the first batch, add topic and level selection, familiar-word reading, varied short rounds and targeted retries. Track first attempts by exercise type. The current lesson-level log cannot identify individual misses. Test selection before scaling up the banks.
+- **[Phase 2. Pictures and sound contrasts](practice-roadmap.md#phase-2-recognise-and-recall).** Try picture vocabulary, similar-sounding words, compound words, clues and personal challenges. Evaluate whether recordings should cover the wider vocabulary and sentence banks. Keep browser speech available.
+- **[Phase 3. Everyday missions](practice-roadmap.md#phase-3-complete-a-mission).** Build on the six practical units with scene descriptions, a café tray, shopping lists and directions. Start with one café mission and vary the order on a return visit.
+- **[Phase 4. Explore and revisit](practice-roadmap.md#phase-4-explore-and-revisit).** Try a city map, cultural postcards, weekly mixed practice and achievements backed by actual history.
+- **Vocabulary levels.** The Goethe word-list alignment pass is complete. Review borderline A2 entries such as *der Lebenslauf* and *obwohl*. Preserve permanent word IDs if levels change.
 
-## Content
+## Accounts and platform
 
-- **Finish the Goethe word-list alignment.** Done (see `reports/Goethe word list check.md`): genders checked, 164 levels corrected, 389 missing words added. Still open: whether B1-level words such as *Lebenslauf* and *obwohl* stay at A2.
-- **CEFR can-do units.** Group words and grammar into units built around can-do statements ("order food", "describe your flat"), each ending in a review.
-- **Graded reading.** Short texts generated from words the learner already knows (at least 95% known, target 98%), checked before they're shown.
+### Sign in with Google
 
-## Habit and metrics
+**Planned.** Add a Google option on [the sign-in page](../app/sign-in/page.tsx) alongside email and password. Keep guest practice available. A returning learner should see the same saved progress whichever linked method they use.
 
-- **Server-side activity table** (`activity_days`, learner-local day). The client keeps only 60 days. This enables retention measures (CURR, D1/D7/D30) and a learning metric: first-attempt accuracy on checks 7+ days after the last exposure.
-- **One-time streak repair** after a lost streak, plus an optional weekend or rest mode.
-- **Daily reminder**, at most one a day at the learner's usual time. Needs PWA push or a native shell.
+- Verify Google credentials and protect the sign-in request against CSRF in the Worker. Follow [Google’s server-side verification guide](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). Associate the verified Google subject (`sub`) with one Wortwerk user ID and issue the usual Wortwerk session.
+- For an existing email address, require the learner to authenticate to the existing account before linking. Never merge accounts or import guest progress based on email alone. Preserve the learner’s progress revision and pending drafts.
+- Plan an additive D1 migration for linked identities and Google-only accounts. The [current schema](../db/schema.ts) requires a password hash. Decide how Google-only users can add a password and how to prevent unlinking their last sign-in method.
+- Verify first and returning sign-in, explicit linking, an identity already linked elsewhere, cancellation, invalid credentials, sign-out and switching accounts on a shared device. Include progress isolation and existing password sign-in in regression tests.
 
-## Platform
+### Other account work
 
-- **Account data export and deletion** (GDPR).
-- **Pre-rendered audio** per word and sentence instead of the device's speech voice, with the browser voice kept as a fallback.
-- **Speaking practice** with browser speech recognition, using the same normaliser as typed answers, plus a speaking-off setting.
+- **Email verification and password reset.** Define recovery for password accounts and how it interacts with linked sign-in methods.
+- **Account data export and deletion.** Cover progress, linked identities and sessions. Explain what happens to device copies and unsynced drafts.
+
+## Speaking and conversation
+
+- **Extend the conversation brief.** Vocabulary and unit summaries already offer a scene prompt to copy or share. Consider a Today entry point and a brief built from due words, weak grammar topics and recent mistakes. Keep external chat outside scoring. A read-only WebMCP tool could expose the same brief. See [conversation practice](conversation-practice.md).
+- **Speaking practice.** Try browser recognition on familiar vocabulary with an off switch and a clear notice if the browser may send audio to its provider. Keep pronunciation and grammar assessment out of this experiment.
+- **In-app conversation.** First check whether leaving the app prevents learners from using the brief. If it does, trial a branching café conversation. For model-backed role-play or writing correction, plan a per-account usage cap, reporting and review of flagged replies. Keep word and grammar progress independent. A remote MCP connection with learner-authorised progress access would need a separate OAuth and permissions design.
+
+## Habits and measurement
+
+- **Longer-term history.** The [answer log](../README.md#progress-and-the-answer-log) already supports delayed recall and weekly comparisons. Decide whether cross-account retention measures such as day 1, 7 and 30 returns justify a server-side `activity_days` table keyed by learner-local day. Consider a separate, deduplicated `review_events` table only if replay beyond the snapshot’s 60-day or 3,000-answer limit becomes necessary.
+- **Streak flexibility.** One missed day per week is already forgiven. Explore one-time repair after a lost streak and an optional weekend or rest mode.
+- **Optional reminders.** Consider PWA push or a native shell for at most one reminder a day at the learner’s chosen time.
+
+## Already available
+
+| Area | Verified behaviour |
+| --- | --- |
+| [Learning history](../public/answer-log.js) | The saved progress snapshot includes an answer log with unique entry IDs and deduplication. |
+| [Word checks](../public/word-reviews.js) | FSRS schedules typed checks with 90% desired retention. |
+| [Grammar reviews](../public/grammar-progress.js) | Passed topics return in three-question sets on their own schedule. |
+| [Typed practice](../public/app.js) | Grammar accepts ae/oe/ue for umlauts and rejects plain vowels. A hinted second try leaves the first score intact. |
+| [Practical units](../public/units.js) and [conversation prompts](../public/scenes.js) | Six units combine words, gaps, sentence building and scripted replies. Matching scenes offer a prompt after a round. |
+| [Phase 1A](practice-roadmap.md#phase-1a-exercise-mechanics) | Six prerecorded café questions, nine sentence exercises and four readings are available alongside device-voice dictation. |

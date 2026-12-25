@@ -7,7 +7,12 @@ const FONT_FILES = 'https://fonts.gstatic.com';
 const CACHED_ORIGINS = [location.origin, 'https://fonts.googleapis.com', FONT_FILES];
 const cacheable = url => CACHED_ORIGINS.includes(url.origin) && !(url.origin === location.origin && url.pathname.startsWith('/api/'));
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', event => {
+  self.skipWaiting();
+  // Media requests often fetch only a byte range. Keep complete café clips for offline replay.
+  const clips = Array.from({ length: 6 }, (_, i) => `/audio/cafe-${i + 1}.mp3`);
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(clips)).catch(() => {}));
+});
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
   const { request } = event, url = new URL(request.url);
@@ -26,7 +31,7 @@ async function respond(event, request, url) {
   if (url.origin === FONT_FILES) { const hit = await cache.match(request); if (hit) return hit; }
   try {
     const response = await fetch(request);
-    if (response.ok) event.waitUntil(cache.put(request, response.clone()));
+    if (response.ok && response.status !== 206) event.waitUntil(cache.put(request, response.clone()));
     return response;
   } catch (error) {
     const hit = await cache.match(request) || (request.mode === 'navigate' && await cache.match('/'));

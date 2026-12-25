@@ -36,6 +36,9 @@ An early German A1–A2 practice app with English instructions.
   Today lists exactly what the round holds, and unfinished rounds resume after a reload or Exit.
 - Six optional practical units (café, shopping, introductions, directions, appointments, talking about
   yesterday) and listen-and-type dictation, each with its own record.
+- Today also offers six café listening questions, a nine-item sentence workshop and four A1–A2
+  readings about neighbours, Berlin, Switzerland and Sunday breakfast. These optional rounds earn
+  XP and log activity without changing vocabulary or grammar progress. See the [practice roadmap](docs/practice-roadmap.md).
 - Progress leads with words in progress, retained words, delayed checks, what needs attention (with a
   weak-word round) and this week from the answer log; XP, rank and streak come last.
 - End-of-round review of mistakes first, then targeted retry of missed words and sentences. Grammar retries earn XP without changing assessment history or the saved exercise position.
@@ -51,6 +54,11 @@ An early German A1–A2 practice app with English instructions.
 This is a prototype, not a complete A1/A2 curriculum.
 
 ## Pronunciation
+
+**Listen and understand** plays six German MP3s generated with OpenAI Sound and served from
+`public/audio/`. No speech generation service or API key is needed at runtime. Play slowly runs at
+75% speed. If a clip cannot play, the app tries a German device voice. **Read instead** reveals the
+German prompt and records the exercise as reading. The English translation follows the answer.
 
 Speaker buttons read German aloud with the Web Speech API (`speechSynthesis`):
 no API key, server or audio files. They appear next to German prompts, answer
@@ -495,6 +503,8 @@ and [CPU limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-
 - `public/grammar-progress.js`: rolling grammar scores, completion, migration and round selection.
 - `public/topic-icons.js`: Lucide topic icons.
 - `public/scenes.js`: conversation scenes, scene matching and the copied practice prompt.
+- `public/practice.js`: short optional listening, sentence and reading lessons. Their IDs are valid
+  items in the existing extra-practice (`x`) log entries. The progress shape is unchanged.
 - `public/units.js`: practical units and the sentence comparison they use (shared with the server).
 - `public/word-reviews.js`: FSRS scheduling of spaced checks and the upgrade from fixed steps.
 - `public/ts-fsrs.js`: vendored ts-fsrs 5.4.2 (MIT), with provenance in its header.

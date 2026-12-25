@@ -20,6 +20,7 @@ const NOT_COMPOUNDS=new Set(['Beispiel']);
 // The clue that explains why a noun has this article; '' when none applies. A clue that
 // predicts the wrong gender stays silent, except the famous -e rule, whose exceptions are worth naming.
 export function genderTip(noun,article){
+ article=article.toLowerCase();
  // Compound: the longest known noun the word ends with, leaving at least three letters before it.
  const head=NOT_COMPOUNDS.has(noun)?null:NOUNS.filter(([,n])=>n.length>=3&&noun.length-n.length>=3&&noun.toLowerCase().endsWith(n.toLowerCase())).sort((a,b)=>b[1].length-a[1].length)[0];
  if(head?.[0]===article)return `${noun.slice(0,-head[1].length)}·${head[1].toLowerCase()}: a compound noun takes the gender of its last part, ${head[0]} ${head[1]}.`;

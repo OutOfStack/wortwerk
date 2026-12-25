@@ -7,6 +7,7 @@ import { PREVIOUS_RULE_SIZES } from '../public/grammar-config';
 import { LOG_ID, LOG_KINDS, LOG_LIMIT } from '../public/answer-log';
 import { MAX_INTERVAL_DAYS } from '../public/word-reviews';
 import { UNIT_IDS } from '../public/units';
+import { LESSONS } from '../public/practice';
 
 const score = z.number().int().min(0).max(100);
 const counter = z.number().int().min(0).max(1_000_000_000);
@@ -51,7 +52,7 @@ const logEntry = z.tuple([z.string().regex(LOG_ID), counter, z.enum(LOG_KINDS as
     if (kind === 'd') return item === 0;
     if (typeof item !== 'string') return false;
     if (kind === 'u') return UNIT_IDS.includes(item);
-    if (kind === 'x') return ['match', 'order', 'retry'].includes(item);
+    if (kind === 'x') return ['match', 'order', 'retry', 'cafe-reading'].includes(item) || Object.hasOwn(LESSONS, item);
     return RULE_IDS.includes(item);
   });
 const answerLog = z.array(logEntry).max(LOG_LIMIT).refine(entries => new Set(entries.map(entry => entry[0])).size === entries.length);

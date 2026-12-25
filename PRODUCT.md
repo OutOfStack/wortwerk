@@ -12,11 +12,11 @@ The primary user is the developer, practising German at A1–A2 level. Other lea
 
 ## Product Purpose
 
-Wortwerk drills A1–A2 German vocabulary and grammar until the learner can produce it, not just recognise it. Vocabulary moves each word from choosing to building to typing, with spaced typed checks afterwards (3, 7 and 21 days, then every 60). Each grammar topic has its own theory page, a translation after every answer and a rolling pass target of at least 87.5%. It succeeds when the learner keeps practising and the words and grammar forms stay with them.
+Wortwerk drills A1–A2 German vocabulary and grammar until the learner can produce it, not just recognise it. Vocabulary moves each word from choosing to building to typing, with FSRS scheduling typed checks afterwards. Each grammar topic has its own theory page, a translation after every answer and a rolling pass target of at least 87.5%. It succeeds when the learner keeps practising and the words and grammar forms stay with them.
 
 ## Positioning
 
-- **Honest and evidence-based.** Progress shows plain counts such as "12 correct · 15 answered · 32 in a round", never inflated percentages or fake urgency. Ranks measure practice, and A1/A2 labels describe content, not proficiency. The roadmap in `docs/BACKLOG.md` (an answer log, FSRS scheduling, grammar reviews) follows the same approach.
+- **Honest and evidence-based.** Progress shows plain counts such as "12 correct · 15 answered · 32 in a round", never inflated percentages or fake urgency. Ranks measure practice, and A1/A2 labels describe content, not proficiency. The answer log, spaced word checks and grammar reviews follow the same approach. See the [backlog](docs/BACKLOG.md) for planned work.
 - **Free, with no ads and no upsell.** There are no paywalls, premium tiers or ads, and none are planned.
 
 ## Operating Context
@@ -36,7 +36,8 @@ Wortwerk drills A1–A2 German vocabulary and grammar until the learner can prod
 - Keyboard shortcuts: 1–9 to answer, Enter to continue, letters to type.
 - Light, dark and match-device themes.
 - The practice UI is imperative DOM code in `public/app.js`, and React is only the shell. Vocabulary and grammar rule IDs are permanent progress keys.
-- Email verification, password reset, data export and deletion, push reminders and pre-rendered audio are not implemented yet.
+- Café comprehension uses six prerecorded German clips. Other speech uses browser synthesis.
+- Email verification, password reset, data export and deletion and push reminders are not implemented yet.
 
 ## Brand Commitments
 

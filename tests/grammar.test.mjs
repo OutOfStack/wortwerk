@@ -357,6 +357,7 @@ test('gender tips explain articles from compounds and endings, and never contrad
   const nouns = WORDS.filter(word => /^(der|die|das) \S+$/.test(word.de)).map(word => word.de.split(' '));
   for (const [article, noun] of nouns) {
     const tip = genderTip(noun, article);
+    assert.equal(genderTip(noun, article[0].toUpperCase() + article.slice(1)), tip, `capitalized article for ${noun}`);
     assert.ok(!tip || tip.endsWith(`this one is ${article}.`) || tip.endsWith(`→ ${article}.`) || tip.includes(`last part, ${article} `), `${article} ${noun}: ${tip}`);
   }
   assert.ok(nouns.filter(([article, noun]) => genderTip(noun, article) && !genderTip(noun, article).startsWith('Exception')).length >= nouns.length * 0.4, 'clues explain at least 40% of nouns');

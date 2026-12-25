@@ -9,7 +9,7 @@
 //  s  grammar self-correction    item: rule ID   detail: 0 (a second try; it never counts)
 //  u  unit exercise              item: unit ID   detail: 0
 //  d  dictation                  item: 0         detail: 0
-//  x  extra practice             item: 'match', 'order' or 'retry'   detail: 0
+//  x  extra practice             item: 'match', 'order', 'retry', short lesson ID or 'cafe-reading'   detail: 0
 // The log starts with this version: no entries exist for answers given before it.
 export const LOG_DAYS = 60;
 export const LOG_LIMIT = 3000;
