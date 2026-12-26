@@ -361,13 +361,13 @@ const banks = {
 
 export const RULES = [
   { id: 'sein', level: 'A1', title: 'sein — to be', desc: 'ich bin, du bist, er/sie ist…', tip: 'Choose the form of sein that matches the subject.' },
-  { id: 'present', level: 'A1', title: 'Verbkonjugation — present tense', desc: 'Regular verb endings; sein and modals have their own rules', tip: 'Remove -en and add: -e, -st, -t, -en, -t, -en. After -t, -d or consonant + n add an e (du arbeitest, er öffnet); after -s, -ß or -z, du adds only -t (du heißt).' },
+  { id: 'present', level: 'A1', title: 'Verbkonjugation — present tense', desc: 'Regular verb endings; sein and modals have their own rules', tip: 'Match the ending to the subject. Before -st or -t, some stems need an extra e. Compare du arbeitest and du öffnest with du lernst and du wohnst. After s, ß, x or z add just -t for du.' },
   { id: 'articles', level: 'A1', title: 'Articles: der, die, das', desc: 'Gender and definite articles', tip: 'Choose the nominative article. Learn every noun together with its article.' },
   { id: 'accusative', level: 'A1', title: 'Accusative case', desc: 'Direct objects and einen', tip: 'Only masculine articles change: der → den, ein → einen. Use the / a hint to select the article type.' },
   { id: 'modal', level: 'A1', title: 'Modal verbs', desc: 'können, müssen, wollen, dürfen, sollen, möchten', tip: 'Conjugate the modal verb for the subject; the other verb stays in the infinitive at the end. The English cue names the modal.' },
   { id: 'wordorder', level: 'A1', title: 'Word order', desc: 'Statements, questions and modal sentence brackets', tip: 'Statements and W-questions put the conjugated verb second; yes/no questions put it first. With a modal, the infinitive goes at the end without zu.' },
-  { id: 'perfect', level: 'A2', title: 'Perfect tense', desc: 'haben/sein + past participle', tip: 'Use sein for going, coming, travelling and staying; otherwise these exercises use haben.' },
-  { id: 'dative', level: 'A2', title: 'Dative case', desc: 'Indirect objects, prepositions and locations', tip: 'Dative articles: dem / der / dem. Use dative after helfen, for recipients with geben, after mit / bei / zu / aus / von, and for static locations.' },
+  { id: 'perfect', level: 'A2', title: 'Perfect tense', desc: 'haben/sein + past participle', tip: 'Most verbs use haben. A change of place or state often takes sein. Compare ich habe geschlafen with ich bin eingeschlafen. Bleiben also takes sein.' },
+  { id: 'dative', level: 'A2', title: 'Dative case', desc: 'Indirect objects, prepositions and locations', tip: 'Dative articles are dem / der / dem / den (plural). Use dative after helfen, for the recipient with geben and after mit, bei, zu, aus or von. With two-way prepositions use it for location (Wo?).' },
   { id: 'because', level: 'A2', title: 'Kausalsätze & dass', desc: 'Reasons with weil; statements with dass', tip: 'After weil or dass, put the conjugated verb at the end.' },
   { id: 'comparative', level: 'A2', title: 'Komparativ & Superlativ', desc: 'größer, besser, am besten', tip: 'Use the comparative with als, and am + superlative for the highest degree.' },
 ].map(rule => {

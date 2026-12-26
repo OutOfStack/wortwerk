@@ -1182,6 +1182,7 @@ test('a wrong article shows the gender clue for that noun, in grammar and vocabu
   app.evaluate("const w=WORDS.find(word=>word.de==='das Wohnzimmer');session={type:'words',current:{...wordForm(w,5),word:w}}");
   assert.match(app.evaluate('answerFeedback(false)'), /Tip: Wohn·zimmer: a compound noun/);
   const theory = app.evaluate("ruleTheory(RULES.find(r=>r.id==='accusative'))");
+  assert.match(theory, /<h4>How to choose<\/h4>/);
   assert.match(theory, /<h4>Shortcuts<\/h4>/);
   assert.match(theory, /end in ‑n:/, 'suffix hyphens do not break');
   app.evaluate("session.current.label='Choose the German word'");
@@ -1673,6 +1674,39 @@ test('short lessons earn XP, show the evidence after answering and leave assessm
   assert.equal(app.evaluate('state.xp'), xp);
   assert.equal(app.evaluate('state.answerLog.every(entry=>entry[2]==="x" && LESSONS[entry[3]])'), true);
   assert.equal(records(), before);
+});
+
+test('Today shows the best full lesson score across resumes and reloads, excluding mistake retries', async () => {
+  const guest = async () => response({ user: null });
+  const app = boot(guest, { ...empty(), grammarVersion: 4 });
+  await settle();
+  const submit = value => {
+    app.evaluate(`answer(${value})`);
+    app.elements.get('#next').onclick();
+  };
+  app.evaluate("startExtra('neighbours')");
+  submit('session.current.answer');
+  app.evaluate('exitSession()');
+  assert.equal(app.evaluate('state.lessonBest.neighbours'), undefined);
+  app.evaluate('resumeSession()');
+  submit('session.current.answer');
+  submit("'wrong'");
+  app.evaluate('retryMistakes()');
+  submit('session.current.answer');
+  app.elements.get('#done').onclick();
+  assert.match(app.elements.get('#content').innerHTML, /Best · 2\/3/);
+  for (const last of ['session.current.answer', "'wrong'"]) {
+    app.evaluate("startExtra('neighbours')");
+    submit('session.current.answer');
+    submit('session.current.answer');
+    submit(last);
+    app.elements.get('#done').onclick();
+  }
+  const saved = JSON.parse(app.storage.get('wortwerk-guest-progress'));
+  assert.deepEqual(saved.lessonBest, { neighbours: 3 });
+  const reloaded = boot(guest, saved);
+  await settle();
+  assert.match(reloaded.elements.get('#content').innerHTML, /New neighbours[^]*?✓ Completed · 3\/3/);
 });
 
 test('café recordings replay slowly, stop on exit and resume at the next question with mistakes to retry', async () => {

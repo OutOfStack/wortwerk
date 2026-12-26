@@ -1,9 +1,11 @@
 # Backlog
 
-**[Phase 1B](practice-roadmap.md#phase-1b-content-expansion) is the next practice milestone.** Account work can proceed independently. See the [README](../README.md#what-is-implemented) for current features and the [practice roadmap](practice-roadmap.md) for examples and proposed targets.
+**[G3](practice-roadmap.md#g3-improve-retry-hints) and [G4](practice-roadmap.md#g4-check-the-full-bank) come before Phase 1B.** The current exercises already include whole-sentence tasks, exceptions and ambiguous mistakes. Use them to improve and test the guidance before expanding the banks. Account work can proceed independently.
 
 ## Practice and content
 
+- **[G3. Improve retry hints](practice-roadmap.md#g3-improve-retry-hints).** Give one useful clue for the topic and prompt after the first miss. Avoid revealing the answer. Preserve first-try scoring.
+- **[G4. Check the full bank](practice-roadmap.md#g4-check-the-full-bank).** Check first and later rounds, review exceptions and test retry behaviour on phones and desktop. Fix misleading guidance before 1B.
 - **[Phase 1B. Expand the exercise banks](practice-roadmap.md#phase-1b-content-expansion).** Grow to 50 listening questions, 100 sentence exercises and 20 readings, including the pilot. Review German, audio, answer choices and factual sources before publishing each batch.
 - **[Phase 1C. Select exercises](practice-roadmap.md#phase-1c-exercise-selection).** After the first batch, add topic and level selection, familiar-word reading, varied short rounds and targeted retries. Track first attempts by exercise type. The current lesson-level log cannot identify individual misses. Test selection before scaling up the banks.
 - **[Phase 2. Pictures and sound contrasts](practice-roadmap.md#phase-2-recognise-and-recall).** Try picture vocabulary, similar-sounding words, compound words, clues and personal challenges. Evaluate whether recordings should cover the wider vocabulary and sentence banks. Keep browser speech available.
@@ -35,7 +37,7 @@
 
 ## Habits and measurement
 
-- **Longer-term history.** The [answer log](../README.md#progress-and-the-answer-log) already supports delayed recall and weekly comparisons. Decide whether cross-account retention measures such as day 1, 7 and 30 returns justify a server-side `activity_days` table keyed by learner-local day. Consider a separate, deduplicated `review_events` table only if replay beyond the snapshot’s 60-day or 3,000-answer limit becomes necessary.
+- **Longer-term history.** The [answer log](progress.md#progress-and-the-answer-log) already supports delayed recall and weekly comparisons. Decide whether cross-account retention measures such as day 1, 7 and 30 returns justify a server-side `activity_days` table keyed by learner-local day. Consider a separate, deduplicated `review_events` table only if replay beyond the snapshot’s 60-day or 3,000-answer limit becomes necessary.
 - **Streak flexibility.** One missed day per week is already forgiven. Explore one-time repair after a lost streak and an optional weekend or rest mode.
 - **Optional reminders.** Consider PWA push or a native shell for at most one reminder a day at the learner’s chosen time.
 
@@ -48,4 +50,5 @@
 | [Grammar reviews](../public/grammar-progress.js) | Passed topics return in three-question sets on their own schedule. |
 | [Typed practice](../public/app.js) | Grammar accepts ae/oe/ue for umlauts and rejects plain vowels. A hinted second try leaves the first score intact. |
 | [Practical units](../public/units.js) and [conversation prompts](../public/scenes.js) | Six units combine words, gaps, sentence building and scripted replies. Matching scenes offer a prompt after a round. |
-| [Phase 1A](practice-roadmap.md#phase-1a-exercise-mechanics) | Six prerecorded café questions, nine sentence exercises and four readings are available alongside device-voice dictation. |
+| [Phase 1A](practice-roadmap.md#phase-1a-exercise-mechanics) | Six prerecorded café questions, nine sentence exercises and four readings are available alongside device-voice dictation. Today shows best scores and marks perfect rounds complete. |
+| [G1](practice-roadmap.md#g1-correct-the-guidance) and [G2](practice-roadmap.md#g2-explain-the-decision) | First pass through all 25 grammar topics. Updated rules and examples accompany a **How to choose** guide on each card. |

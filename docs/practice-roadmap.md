@@ -1,12 +1,16 @@
 # Exercises, missions and learning about Germany
 
-**Phase 1A is implemented. Phase 1B is next.** Expand the existing exercises in small batches, try adaptive rounds in Phase 1C, then use what learners struggle with to guide the rest of the content. The learning outcomes below still need evaluation.
+**Order of work: 1A → G1 → G2 → G3 → G4 → 1B → 1C.** The pilot and the first pass through the grammar cards are in place. Improve retry hints and check them against the existing exercises before adding more content. The learning outcomes below still need evaluation.
 
 ## Roadmap at a glance
 
 | Phase | First thing to try | What would justify expanding it? |
 | --- | --- | --- |
 | [1A. Exercise mechanics](#phase-1a-exercise-mechanics) | Six café listening questions, nine sentence exercises and four readings | Learners can complete a short round and explain what helped them answer. |
+| [G1. Correct the guidance](#g1-correct-the-guidance) | Match short feedback and theory to the exercises | No example contradicts its own rule. |
+| [G2. Explain the decision](#g2-explain-the-decision) | Give each topic a short decision guide and contrasting examples | Learners can explain which clue decides a new example. |
+| [G3. Improve retry hints](#g3-improve-retry-hints) | Point to a useful clue after a first miss | Learners can correct the mistake without seeing the answer. |
+| [G4. Check the full bank](#g4-check-the-full-bank) | Test the hints, examples and scoring before 1B | Every exercise has appropriate guidance, including prompts without gaps. |
 | [1B. Content expansion](#phase-1b-content-expansion) | Grow to 50 listening questions, 100 sentence exercises and 20 readings | Learners understand a fresh example a week later. |
 | [1C. Exercise selection](#phase-1c-exercise-selection) | Build short rounds by level, topic and recent mistakes | Learners improve on fresh questions without seeing the same few items repeatedly. |
 | [2. Recognise and recall](#phase-2-recognise-and-recall) | Pictures, word games and sound contrasts | Learners can name an object in a different picture or follow a different speaker. |
@@ -41,6 +45,30 @@ Keep the existing short phone rounds, keyboard controls, XP, ranks and forgiving
 ### Phase 1A. Exercise mechanics
 
 Implemented in [the practice UI](../public/app.js) and [the pilot lessons](../public/practice.js). Today has six optional rounds with 27 graded questions. The café round tests meaning, details and replies. The sentence workshop covers four exercise types. Each of the four readings has two comprehension questions, one typed response and an optional speaking prompt. Learners can resume a round and retry misses.
+
+Today shows each short lesson’s best score. A perfect round earns a completion mark. Repeating missed items does not change that score.
+
+### G1. Correct the guidance
+
+**First pass implemented.** Check the short rule shown after an answer alongside the full theory. Distinguish reliable rules from patterns with exceptions. For example, compare *du öffnest* with *du lernst* and *ich habe geschlafen* with *ich bin eingeschlafen*. Show all four dative articles, including plural *den*. Limit the location and destination shortcut to the nine two-way prepositions.
+
+Check noun and plural clues against the app’s vocabulary. Prefer a known calendar word such as *Montag* over a guessed compound. For reference, see IDS grammis on [present forms](https://grammis.ids-mannheim.de/systematische-grammatik/439), [Perfekt](https://grammis.ids-mannheim.de/kontrastive-grammatik/4147) and [two-way prepositions](https://grammis.ids-mannheim.de/progr%40mm/6858).
+
+### G2. Explain the decision
+
+**First pass implemented for all 25 topics.** Each expandable card has a plain-English **How to choose** guide before its table, shortcuts, translated examples and a common pitfall. Teach the learner what to look for first. For instance, identify who receives the ball in *Ich gebe dem Kind den Ball*, then choose the article. Explain what mnemonics such as DOGFU, ADUSO and TeKaMoLo help with and where they apply.
+
+### G3. Improve retry hints
+
+**Next.** After a wrong first try, use the topic and prompt to point to one clue. For a wrong auxiliary, ask whether the verb describes a change of state. For a whole-sentence rewrite, point to the changed subject or verb position. Reserve gap hints for prompts that actually contain a gap. Keep a general fallback when the learner’s mistake is ambiguous.
+
+Keep the answer and full correction hidden during the retry. Only the first try affects the assessment and XP. Test representative wrong answers, including a correct second try, a second miss and leaving during a retry.
+
+### G4. Check the full bank
+
+**After G3, before 1B.** Run checks over first and later rounds for every topic. Flag missing decision guides, inconsistent table rows, hints that reveal a solution and gap instructions on whole-sentence tasks. Recount vocabulary matches for spelling clues. Review ambiguous cases and exceptions with a German speaker.
+
+Check the cards and retry flow on a narrow phone and desktop, including keyboard navigation. Verify that retries leave scores, XP and the saved exercise position intact. Fix misleading guidance before reusing it in 1B. The existing bank gives us enough examples to test these decisions now.
 
 ### Phase 1B. Content expansion
 
@@ -204,4 +232,4 @@ Only award milestones supported by saved history. Avoid lives, energy limits, fo
 
 Try a fresh example a week later using the same vocabulary and a different sentence, speaker or context. Compare first attempts with similar material the learner has not practised in that format. Track replay and hint use separately, check whether typed recall holds up and ask which activities learners chose to repeat. With a small group, watch where people hesitate and treat the numbers as preliminary.
 
-Start with observed sessions. The existing extra-practice log records the lesson ID, or `cafe-reading` when the learner switches to text. Retries use `retry`. The pilot stores no new progress fields, individual replay counts or free-form responses.
+Start with observed sessions. The existing extra-practice log records the lesson ID, or `cafe-reading` when the learner switches to text. Retries use `retry`. The separate `lessonBest` record keeps the highest full-round score for each lesson. Individual replay counts and free-form responses are not stored.

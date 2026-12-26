@@ -59,6 +59,8 @@ const answerLog = z.array(logEntry).max(LOG_LIMIT).refine(entries => new Set(ent
 // Optional practice scores: [correct, answered, completed rounds] for units and dictation.
 const practiceKey = z.string().refine(key => key === 'dictation' || (key.startsWith('unit:') && UNIT_IDS.includes(key.slice(5))));
 const practiceScore = z.tuple([counter, counter, counter]).refine(([correct, answered]) => correct <= answered);
+const lessonBest = z.record(z.string(), counter).refine(scores => Object.entries(scores).every(([id, score]) =>
+  Object.hasOwn(LESSONS, id) && score <= LESSONS[id as keyof typeof LESSONS].items.length));
 // Answers per local calendar day (YYYY-MM-DD); the client keeps the latest 60 days.
 const activityLog = z.record(z.string().regex(/^\d{4}-\d{2}-\d{2}$/), counter)
   .refine(log => Object.keys(log).length <= 60);
@@ -73,11 +75,12 @@ const progressFields = z.object({
   wordCards: z.record(wordId, wordCard).optional(),
   answerLog: answerLog.optional(),
   practice: z.record(practiceKey, practiceScore).optional(),
+  lessonBest: lessonBest.optional(),
   grammarReviews: z.record(ruleId, grammarReview).optional(),
   vocabularyVersion: z.union([z.literal(1), z.literal(2), z.literal(VOCABULARY_VERSION)]).optional(),
   knownWordIds: z.array(wordId).max(WORDS.length).refine(ids => new Set(ids).size === ids.length).optional(),
   ruleMastery: z.record(ruleId, score).optional(),
-  grammarVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(GRAMMAR_VERSION)]).optional(),
+  grammarVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(GRAMMAR_VERSION)]).optional(),
   grammarProgress: grammarProgress.optional(),
   streak: counter, sound: z.boolean(), activity: z.array(counter).length(7),
   activityLog: activityLog.optional(),

@@ -49,7 +49,7 @@ Wortwerk drills A1–A2 German vocabulary and grammar until the learner can prod
 ## Evidence on Hand
 
 - The content is real and curated: `public/vocabulary.js`, and the grammar files `public/grammar*.js`. The Goethe word-list check is cited in `docs/BACKLOG.md`, but its report isn't in the repository.
-- The production deployment is at https://wortwerk.ftavlad.workers.dev/.
+- The production deployment is at https://wortwerk.outofstack.dev.
 - There are no testimonials, user counts, learning-outcome data or exam pass claims. Don't invent any.
 
 ## Product Principles

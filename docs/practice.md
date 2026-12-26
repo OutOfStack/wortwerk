@@ -1,0 +1,229 @@
+# Practice and scoring
+
+[Wortwerk](../README.md) · [Saved progress](progress.md) · [Planned exercises](practice-roadmap.md)
+
+## Today's practice
+
+Today shows the size and estimated duration of the planned round.
+
+1. Review due words, oldest first. Up to seven appear if other words are waiting, otherwise up to ten.
+2. Continue words in progress, starting with recent misses and then the words seen longest ago.
+3. Add new words, A1 first, while fewer than 15 words are in progress.
+4. Finish with three grammar questions from a due review or the current topic.
+
+The current round is saved on the device under the guest or account it belongs to. After Exit, a
+reload or an offline restart, Today offers **Resume** after the last answered question. Answers
+already given are never counted twice. A finished round, or one older than three days, is forgotten.
+Starting another round replaces the saved one. Match pairs always starts fresh and leaves it in place.
+Today also offers the current grammar topic and labels everything else as optional.
+
+In **Help & settings** you can change read-aloud and the default grammar answer mode.
+Press **1–9** to choose an answer and **Enter** to continue. Letter building also accepts
+typed letters and **Backspace**, with **Undo** and **Clear** on screen.
+
+### Retrying mistakes
+
+After a round, **Practise mistakes again** starts a round containing only missed
+items. Further retries narrow to the remaining mistakes. Vocabulary retries follow
+the normal per-word progression. Grammar retries are extra practice and do not
+advance the saved topic position or change the assessment window. Both earn normal
+XP and count as activity. Retry lists last for the current session.
+
+## Vocabulary
+
+The catalog contains 1,583 independently curated everyday entries (731 A1, 852 A2),
+including noun articles, English meanings, topics and parts of speech, aligned with
+the Goethe A1/A2 word lists. Levels are guidance for practice. The
+[official Goethe A2 vocabulary guide](https://www.goethe.de/pro/relaunch/prf/vi/Goethe-Zertifikat_A2_Wortliste.pdf)
+describes roughly 1,300 lexical items. The [exam](https://www.goethe.de/ins/de/en/prf/prf/gzsd2.html)
+also assesses listening, reading, writing and speaking.
+
+Vocabulary rounds contain ten words. Each correct answer advances a word by one step.
+
+1. Choose the English meaning.
+2. Choose the German word.
+3. Build it from letters.
+4. Type it from memory.
+5. Type it again.
+6. Choose the article for a noun or build the word again for other parts of speech.
+
+Choices use the same part of speech and prefer the same topic and level. Duplicate meanings are
+excluded. If there are fewer than four distinct meanings, the exercise switches to typed recall.
+
+Typed answers accept variations in capitalisation, ae/oe/ue/ss spellings and one slipped letter
+in longer words. Articles are optional but must be correct when supplied. A synonym such as
+*das Ticket* for *die Fahrkarte* also counts. The original card gets the credit.
+
+“I know this” is available in every vocabulary exercise. It excludes
+the word from future practice, saves immediately, and does not change XP, correct
+answer counts, accuracy or activity. Skipped words are excluded from round
+accuracy. Progress → Words marked known lets you restore a word with its earlier
+practice count intact. Guest exclusions remain on the device. Signed-in exclusions
+belong to the account and sync through D1.
+
+### Spaced checks
+
+Learned words return as typed spaced checks scheduled by
+[FSRS](https://github.com/open-spaced-repetition/ts-fsrs) with its default weights, a desired
+retention of 90% and a one-year maximum interval. A check is graded only on its typed answer,
+with Good for a correct answer and Again for a miss. Learning the word is its first Good review,
+so the first check comes 3 days later. Each right check stretches the interval, and a miss brings the
+word back within days at lower stability. The learning ladder itself is unchanged. Days are local
+calendar days, so scheduling needs no clock or network. A word counts as **retained** once FSRS
+expects it to last 30 days.
+
+## Grammar
+
+Each topic has a **How to choose** guide, a table of forms, shortcuts, translated examples and
+common mistakes. Choose or type an answer. Grammar, units and dictation accept ae/oe/ue and ss,
+but a plain vowel cannot stand in for an umlaut (*Apfel* and *Äpfel* differ).
+
+A wrong typed grammar answer gets one hinted retry. Only the first try affects the assessment.
+The second try earns no XP and is logged separately. After grading, feedback shows the completed
+German sentence and its English meaning. Translations are bundled in
+[grammar-translations.js](../public/grammar-translations.js). Single-word items use the vocabulary
+meaning. No translation service is required.
+
+Answer cues avoid revealing the answer. Separable-verb gaps use two slots, written
+as “komme … an”, with “—” for an empty slot, so the infinitive cue (ankommen)
+cannot give away the prefix. Modal verbs and present-tense questions use English
+cues because the German infinitive equals the wir / sie form.
+
+### Grammar completion
+
+Scores show round progress (for example “12 correct · 15 answered · 32 in a round”)
+and the number of correct answers needed to pass.
+Once a round is full, the counts cover the latest answers. Practice shows the
+current set alongside the topic counts.
+
+Each visit is a set of up to 10 exercises (fewer at the end of a round, or when
+the topic passes). The next visit continues at the saved position in the round.
+
+The first round keeps the curated order. Later rounds draw a deterministic,
+shuffled selection of the same size from the curated exercises plus an extra
+bank (`public/grammar-extra.js`, 1,150 exercises with more people, nouns, verbs,
+questions and sentence patterns). The selection depends only on the topic and
+round number, so reloading resumes the same exercise. The passing target is
+`ceil(count × 7 / 8)`.
+
+| Exercises | Correct to pass |
+| --- | --- |
+| 20 | 18 |
+| 24 | 21 |
+| 32 | 28 |
+| 40 | 35 |
+| 48 | 42 |
+| 80 | 70 |
+
+Complete a full window before passing. After the last exercise, continuing returns
+to exercise 1 without clearing the score. Each new answer replaces the oldest.
+A topic can pass partway through a later cycle. Passed status stays earned.
+
+Passed topics return for three-question reviews after 7, 21, 60 and 120 days while at least two
+answers are correct. A lower score brings the topic back in three days. Reviews track the last
+12 answers separately and leave the topic score and pass intact.
+
+### Exercise bank
+
+Topics include verb conjugation, causal clauses, plural forms, indefinite articles,
+personal and possessive pronouns, nominative, demonstratives, prepositions, local
+prepositions, W-questions, local adverbs, separable and reflexive verbs,
+Partizip II, countable/uncountable nouns and the imperative. Komparativ and Superlativ remain
+a combined topic. The Partizip II topic focuses on formation alongside the
+existing Perfekt topic. Conjugation and weil/dass retain their original progress IDs.
+
+The first article round uses everyday A1 nouns (der Mann, die Frau, das Kind,
+das Mädchen…). Later article rounds draw from every other A1 noun in the
+vocabulary as well.
+
+Exercises vary the vocabulary and sentence structure. The
+present-tense round uses about 60 different A1 verbs (each at most twice), modal
+verbs pair each of 80 activities with one subject, and the accusative, dative,
+Perfekt, word-order, dass/weil, possessive, demonstrative, Wo/Wohin, separable and
+reflexive rounds use each verb, object or clause only once or twice. Every weil
+clause has its own main clause that it actually explains. The later-round bank
+adds -t/-d and -s/-z spelling patterns (du arbeitest, du tanzt) to present tense.
+
+References include [Goethe-Institut grammar](https://www.goethe.de/ins/de/de/m/prf/grm.html),
+[Goethe-Institut two-way prepositions](https://www.goethe.de/resources/files/pdf134/pdf-spickzettel-wechselprpositionen.pdf),
+and [Lingolia possessives](https://deutsch.lingolia.com/en/grammar/pronouns/possessive-pronouns).
+Exercises and explanations are written for this app.
+
+## Optional practice
+
+These activities earn XP and count towards activity. They leave word steps, spaced checks and
+grammar assessments unchanged.
+
+- **Match pairs** uses five German–English pairs from words already seen.
+- **Word order** builds sentences from shuffled words drawn from A1 and started topics.
+- **Listen and understand** has six recorded café questions.
+- **Sentence workshop** has nine exercises, including gaps, corrections and rewrites.
+- **Germany & German life** has four readings about neighbours, Berlin, Switzerland and Sunday breakfast.
+
+Today shows the best full-round score for each short listening, sentence or reading lesson.
+A perfect result earns **✓ Completed**. You can resume an unfinished round. Retrying only
+missed questions leaves the best score unchanged.
+
+### Units and dictation
+
+Six units cover café orders, shopping, introductions, directions, appointments and talking about yesterday.
+
+[Units](../public/units.js) combine known words and grammar in an everyday situation. Recall three of
+the unit's words, fill gaps in context, write two sentences from English, and answer three lines of
+a short scripted conversation. Answers are checked against curated German. Each `accept` field lists the other
+valid ways to say each sentence, and case, punctuation and an extra or missing “bitte” don't matter.
+No AI or speech recognition is involved.
+
+Dictation reads familiar words (those you have started) and short sentences, preferring started grammar
+topics with the device's German voice, at normal or slow speed, and you type what you hear. Nothing
+is shown before the answer is checked. Without a German voice, dictation is unavailable.
+
+Only finished unit and dictation rounds enter the separate `practice` record.
+
+### Conversation prompts
+
+When at least two words from a vocabulary round or unit match an [everyday scene](../public/scenes.js),
+the summary offers **Copy practice prompt** and, where supported, a share button. Paste the prompt
+into a text or voice chat with an AI assistant. The external chat earns no XP and changes no saved progress.
+
+## Pronunciation
+
+**Listen and understand** plays six German MP3s generated with OpenAI Sound and served from
+`public/audio/`. No speech generation service or API key is needed at runtime. Play slowly runs at
+75% speed. If a clip cannot play, the app tries a German device voice. **Read instead** reveals the
+German prompt and records the exercise as reading. The English translation follows the answer.
+
+Speaker buttons read German aloud with the Web Speech API (`speechSynthesis`). They appear next to German prompts, answer
+feedback, known words, mistake reviews and theory examples.
+English prompts never get a button, so listening cannot reveal a typed answer.
+After each answer the word (with its article) or the completed sentence is read
+automatically. The read-aloud setting toggles this and is saved as the
+existing `sound` progress field. Isolated grammar forms are not read out of
+context.
+
+The app prefers a de-DE voice whose name suggests higher quality (online,
+natural or Google voices), then any de-DE voice, then other German variants.
+Quality depends on the device. Speech controls are hidden when the browser has
+no speech synthesis or lists voices but none in German.
+
+## XP and practice ranks
+
+| Action | XP |
+| --- | ---: |
+| Choose a correct answer or build it from letters | 1 |
+| Type a correct answer | 2 |
+| Type a vocabulary answer with one accepted slip | 1 |
+| Learn a word | +5 |
+| Pass a grammar topic for the first time | +20 |
+| Give a wrong answer or mark a word known | 0 |
+
+A new word earns up to 13 XP across all six steps, including the bonus. Each spaced check can earn
+another 2 XP. Ranks measure practice. A1 and A2 describe the content.
+
+Level 1 starts at 0 XP. Reaching Level 2 takes 30 XP. Each subsequent step costs
+40% more than the previous one, rounded to a whole XP. Total thresholds begin at 0, 30, 72, 131, 214 and 330 XP. XP carries over
+on promotion. The ladder ends at **Level 27 (474,743 XP)**. Total XP keeps counting after that.
+
+The 27 ranks are nine materials — Holz, Stein, Kupfer, Bronze, Eisen, Silber,
+Gold, Platin, Diamant — with three steps each, shown with their English meaning
+on the Progress page.

@@ -15,9 +15,9 @@ const { Miniflare } = wranglerRequire('miniflare');
 const { build } = wranglerRequire('esbuild');
 const origin = 'https://wortwerk.test';
 const password = 'Blue-Coffee9!';
-// Loading fills the review records that version 3 vocabulary and version 4 grammar add.
-const loaded = saved => ({ wordCards: {}, grammarReviews: {}, ...saved });
-const progress = { xp: 1, xpVersion: 2, vocabularyVersion: 3, knownWordIds: [], answered: 1, correct: 1, wordMastery: { '0': 35 }, grammarVersion: 4, grammarProgress: {}, streak: 1, sound: true, activity: [1,0,0,0,0,0,0] };
+// Loading fills missing review records and lesson scores.
+const loaded = saved => ({ wordCards: {}, grammarReviews: {}, lessonBest: {}, ...saved });
+const progress = { xp: 1, xpVersion: 2, vocabularyVersion: 3, knownWordIds: [], answered: 1, correct: 1, wordMastery: { '0': 35 }, grammarVersion: GRAMMAR_VERSION, grammarProgress: {}, streak: 1, sound: true, activity: [1,0,0,0,0,0,0] };
 
 test('accounts, password policy, protected progress, rate limits and revocable sessions in Workers', async () => {
   const output = await build({ entryPoints: ['tests/auth-worker.ts'], bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022' });
@@ -215,22 +215,27 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     for (const version of [1, 2]) assert.equal((await call('/api/progress', { ...save, revision: 11, progress: { ...reviewed, vocabularyVersion: version } }, a.cookie)).response.status, 409, 'tabs without FSRS checks must reload');
     assert.equal((await call('/api/progress', { ...save, revision: 11, progress: reviewed }, a.cookie)).response.status, 200);
     assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress.wordCards, reviewed.wordCards);
-    const legacyChecks = { ...restoredWord, vocabularyVersion: 2, wordReviews: { '0': [20400, 3], '1': [20410, 0] } };
+    const legacyChecks = { ...restoredWord, grammarVersion: 4, vocabularyVersion: 2, wordReviews: { '0': [20400, 3], '1': [20410, 0] } };
     delete legacyChecks.wordCards;
+    delete legacyChecks.lessonBest;
     await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify(legacyChecks), a.result.user.id).run();
     const upgradedReviews = (await call('/api/progress', undefined, a.cookie)).result.progress;
     assert.equal(upgradedReviews.vocabularyVersion, VOCABULARY_VERSION, 'version 2 progress still loads');
     assert.equal('wordReviews' in upgradedReviews, false);
     assert.deepEqual(upgradedReviews.wordCards, { '0': cardFromLegacy([20400, 3]), '1': cardFromLegacy([20410, 0]) }, 'due days survive the move to FSRS');
     assert.equal(upgradedReviews.wordCards['1'][0], 20410);
+    assert.deepEqual(upgradedReviews.lessonBest, {});
+    assert.equal((await call('/api/progress', { ...save, revision: 12, progress: { ...upgradedReviews, grammarVersion: 4 } }, a.cookie)).response.status, 409);
 
     // The answer log, grammar reviews and optional practice records are validated like the rest.
-    const logged = { ...upgradedReviews, answerLog: [['a1b2c3d4', 29_000_000, 'w', 0, 1, 2], ['a1b2c3d5', 29_000_001, 'g', 'sein', 0, 0],
+    const logged = { ...upgradedReviews, lessonBest: { neighbours: 3 }, answerLog: [['a1b2c3d4', 29_000_000, 'w', 0, 1, 2], ['a1b2c3d5', 29_000_001, 'g', 'sein', 0, 0],
       ['a1b2c3d6', 29_000_002, 'x', 'cafe', 1, 0], ['a1b2c3d7', 29_000_003, 'x', 'cafe-reading', 0, 0]],
       grammarReviews: {}, practice: { dictation: [5, 8, 1], 'unit:cafe': [9, 11, 1] } };
     assert.equal((await call('/api/progress', { ...save, revision: 12, progress: logged }, a.cookie)).response.status, 200);
     assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, logged, 'log and practice records survive a reload');
     for (const invalid of [
+      { lessonBest: { neighbours: 4 } },
+      { lessonBest: { moon: 1 } },
       { answerLog: [logged.answerLog[0], logged.answerLog[0]] },
       { answerLog: [['short', 1, 'w', 0, 1, 0]] },
       { answerLog: [['a1b2c3d4', 1, 'q', 0, 1, 0]] },

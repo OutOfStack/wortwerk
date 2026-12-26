@@ -44,6 +44,7 @@ Guidance for coding agents. Commands are in `package.json` scripts, and toolchai
   - When app data can verify a clue, measure it before calling it reliable.
   - When the exercise itself reveals a clue, consider showing it after a wrong answer, as `genderTip()` does.
 - Write commit subjects in the imperative ("Fix duplicate D1 bindings in Cloudflare Vite deployment"). Keep commits focused. A PR explains the problem, the resulting behaviour, how it was validated and any migration impact, with screenshots for UI changes.
+- Update docs/BACKLOG.md before finishing task if any relevent changes were introduced.
 
 ## Don't
 

@@ -1,7 +1,7 @@
 import { RULE_IDS, ruleTarget } from './grammar-config.js';
 export { RULE_IDS, ruleTarget } from './grammar-config.js';
-// Version 4 adds review records for passed topics (grammarReviews).
-export const GRAMMAR_VERSION = 4;
+// Version 5 keeps best scores for completed short lessons.
+export const GRAMMAR_VERSION = 5;
 // A passed topic comes back for a short review: 7 days after the pass, then 21, 60 and 120 days
 // apart while reviews go well. A review set that goes badly brings it back in REVIEW_RETRY_DAYS.
 // Reviews never touch the topic's assessment window, deck position or its permanent pass.
@@ -89,7 +89,8 @@ export function upgradeGrammar(progress) {
   }));
   // Reviews only exist for passed topics; older progress has none and gets them on the device (app.js).
   const grammarReviews = Object.fromEntries(Object.entries(progress.grammarReviews || {}).filter(([id]) => grammarProgress[id]?.passed));
-  const upgraded = { ...progress, grammarVersion: GRAMMAR_VERSION, grammarProgress, grammarReviews };
+  // Old lesson logs have no round boundaries, so only new full rounds set a best score.
+  const upgraded = { ...progress, grammarVersion: GRAMMAR_VERSION, grammarProgress, grammarReviews, lessonBest: progress.lessonBest ?? {} };
   // The old weighted percentage has no individual answer history to migrate.
   delete upgraded.ruleMastery;
   return upgraded;

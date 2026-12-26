@@ -21,9 +21,9 @@ test('every grammar rule has its configured number of distinct exercises with on
       assert.equal(new Set(normalized).size, normalized.length, `Case-insensitive answer collision: ${prompt}`);
     }
     const theory = THEORY[rule.id];
-    assert.ok(theory.explanation && theory.note && theory.examples.length >= 2, rule.id);
+    assert.ok(theory.explanation && theory.choose && theory.note && theory.examples.length >= 2, rule.id);
     assert.ok(theory.rows.every(row => row.length === theory.headers.length), rule.id);
-    assert.ok(rule.id === 'articles' || theory.tips?.length >= 2, `${rule.id}: shortcuts`);
+    assert.ok(theory.tips?.length >= 2, `${rule.id}: shortcuts`);
   }
   assert.ok(RULES.find(rule => rule.id === 'perfect').qs.some(([prompt, answer]) => prompt.includes('nach Berlin gefahren') && answer === 'bin'));
   assert.ok(RULES.find(rule => rule.id === 'dative').qs.some(([prompt, answer]) => prompt.includes('mit ___ Frau') && answer === 'der'));
@@ -348,7 +348,8 @@ test('grammar sentences vary their verbs and objects instead of repeating a few'
 });
 
 test('gender tips explain articles from compounds and endings, and never contradict the answer', () => {
-  assert.equal(genderTip('Zeitung', 'die'), 'Endings ‑ung, ‑heit, ‑keit, ‑schaft, ‑ion, ‑tät, ‑ik, ‑ei, ‑ie → die.');
+  assert.match(genderTip('Zeitung', 'die'), /^Usually ‑ung, .* → die\.$/);
+  assert.equal(genderTip('Montag', 'der'), 'Weekdays, months and seasons → der.');
   assert.equal(genderTip('Wohnzimmer', 'das'), 'Wohn·zimmer: a compound noun takes the gender of its last part, das Zimmer.');
   assert.equal(genderTip('Mädchen', 'das'), 'Diminutives (small things): ‑chen, ‑lein → das.');
   assert.equal(genderTip('Name', 'der'), 'Exception: most nouns ending in ‑e are die, but this one is der.');

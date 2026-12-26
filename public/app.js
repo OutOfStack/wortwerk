@@ -12,7 +12,7 @@ import { LESSONS } from './practice.js';
 import { UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence } from './units.js';
 
 
-function ruleTheory(rule){const t=THEORY[rule.id];return `<details class="rule-theory"><summary>Theory &amp; examples<span class="theory-rule-name"> · ${esc(rule.title)}</span></summary><div class="theory-body"><p>${esc(t.explanation)}</p><div class="theory-table" role="region" aria-label="${esc(rule.title)} forms" tabindex="0"><table><thead><tr>${t.headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(row=>`<tr>${row.map((cell,i)=>i===0?`<th scope="row">${esc(cell)}</th>`:`<td lang="de">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${t.tips?`<h4>Shortcuts</h4><ul class="theory-tips">${t.tips.map(tip=>`<li>${esc(tip).replace(/(^|[\s(/])-(?=\p{L})/gu,'$1‑')}</li>`).join('')}</ul>`:''}<h4>Examples</h4><ul class="theory-examples">${t.examples.map(([de,en])=>`<li><strong lang="de">${esc(de)} ${speakButton(de)}</strong><span>${esc(en)}</span></li>`).join('')}</ul><p class="theory-note"><strong>Remember:</strong> ${esc(t.note)}</p></div></details>`}
+function ruleTheory(rule){const t=THEORY[rule.id];return `<details class="rule-theory"><summary>Theory &amp; examples<span class="theory-rule-name"> · ${esc(rule.title)}</span></summary><div class="theory-body"><p>${esc(t.explanation)}</p><h4>How to choose</h4><p>${esc(t.choose)}</p><div class="theory-table" role="region" aria-label="${esc(rule.title)} forms" tabindex="0"><table><thead><tr>${t.headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(row=>`<tr>${row.map((cell,i)=>i===0?`<th scope="row">${esc(cell)}</th>`:`<td lang="de">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${t.tips?`<h4>Shortcuts</h4><ul class="theory-tips">${t.tips.map(tip=>`<li>${esc(tip).replace(/(^|[\s(/])-(?=\p{L})/gu,'$1‑')}</li>`).join('')}</ul>`:''}<h4>Examples</h4><ul class="theory-examples">${t.examples.map(([de,en])=>`<li><strong lang="de">${esc(de)} ${speakButton(de)}</strong><span>${esc(en)}</span></li>`).join('')}</ul><p class="theory-note"><strong>Remember:</strong> ${esc(t.note)}</p></div></details>`}
 
 const WORD_TARGET=6;
 const WORD_ROUND=10;
@@ -23,7 +23,7 @@ const ACTIVE_LIMIT=15,CHECK_SLOTS=7,GRAMMAR_IN_ROUND=3;
 // A grammar visit is a short set; the topic's full round continues on the next visit.
 const GRAMMAR_SET=10;
 const ACTIVITY_DAYS=60;
-const defaultState={xp:0,xpVersion:XP_VERSION,answered:0,correct:0,wordMastery:{},wordCorrectCounts:{},wordCards:{},vocabularyVersion:VOCABULARY_VERSION,knownWordIds:[],grammarVersion:GRAMMAR_VERSION,grammarProgress:{},grammarReviews:{},answerLog:[],practice:{},streak:1,sound:true,activity:[0,0,0,0,0,0,0],activityLog:{}};
+const defaultState={xp:0,xpVersion:XP_VERSION,answered:0,correct:0,wordMastery:{},wordCorrectCounts:{},wordCards:{},vocabularyVersion:VOCABULARY_VERSION,knownWordIds:[],grammarVersion:GRAMMAR_VERSION,grammarProgress:{},grammarReviews:{},answerLog:[],practice:{},lessonBest:{},streak:1,sound:true,activity:[0,0,0,0,0,0,0],activityLog:{}};
 let state=structuredClone(defaultState);
 let currentView='today', session=null;
 const $=s=>document.querySelector(s), content=$('#content');
@@ -442,7 +442,11 @@ function renderToday(){
  const resume=saved?`<div class="today-actions"><button class="primary" id="resumeRound">Resume ${esc(sessionTitle(saved))} · ${remaining(saved)} left</button></div><p class="meta">One round is saved for three days. Starting another replaces it, but keeps your answers.</p>`:'';
  const grammarAction=rule?`<button class="secondary" data-rule="${rule.id}">${progress.attempts?'Continue':'Start'} ${esc(rule.title)} · ${progress.answered}/${progress.size}</button>`:'';
  const optional=(icon,start,heading,text)=>`<button class="lesson-card" data-start="${start}"><span class="lesson-icon">${icon}</span><span><h3>${heading}</h3><p>${text}</p></span><span class="score" aria-hidden="true">→</span></button>`;
- const cards=reading=>Object.entries(LESSONS).filter(([,lesson])=>Boolean(lesson.text)===reading).map(([id,lesson])=>optional('<span class="topic-icon">'+topicIcon(lesson.icon)+'</span>',id,lesson.title,lesson.description+' · '+plural(lesson.items.length,'question'))).join('');
+ const cards=reading=>Object.entries(LESSONS).filter(([,lesson])=>Boolean(lesson.text)===reading).map(([id,lesson])=>{
+  const total=lesson.items.length,best=state.lessonBest?.[id];
+  const score=best===total?`<strong class="lesson-complete">✓ Completed · ${total}/${total}</strong>`:best!=null?` · Best · ${esc(best)}/${total}`:` · ${plural(total,'question')}`;
+  return optional('<span class="topic-icon">'+topicIcon(lesson.icon)+'</span>',id,lesson.title,lesson.description+score);
+ }).join('');
  const listen=canDictate()?optional('♪','dictation','Listening','Hear familiar words and short sentences, then type them · 8 items'):`<div class="lesson-card disabled" aria-disabled="true"><span class="lesson-icon">♪</span><span><h3>Listening</h3><p>Needs a German voice on this device. Check your system’s speech settings.</p></span></div>`;
  content.innerHTML=`<section class="page"><span class="eyebrow">Your German workshop</span><h1>${away>=2?'Willkommen zurück.':'Guten Tag.'}</h1><p class="intro">${away>=2?`Your last practice was ${away} days ago. Today’s round starts with what’s due.`:answeredToday?`${plural(answeredToday,'answer')} today. ${streak?`${streak}-day streak.`:''}`:'One short round keeps words and grammar moving.'}</p>
  ${resume}
@@ -1014,6 +1018,10 @@ function answer(value,button){
   }
  }else if(kind==='extra'){
   stopPlayback();
+  if(!session.retry&&session.index===session.items.length-1){
+   const best=state.lessonBest??={};
+   best[session.lesson]=Math.max(best[session.lesson]??0,session.roundCorrect);
+  }
   logAnswer('x',session.retry?'retry':current.reading?'cafe-reading':session.lesson,ok);
   if(!ok){session.missed.push(extraFeedback(current));session.missedItems.push(session.items[session.index])}
   if(current.evidence){
