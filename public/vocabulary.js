@@ -9,7 +9,7 @@ export function meaningCue(word) {
 // Part of speech describes the meaning practised here (e.g. deshalb is an adverb).
 // Version 2 adds spaced checks (wordReviews); older tabs must reload before saving.
 // Version 3 schedules checks with FSRS (wordCards), and adds the answer log (answerLog) and
-// scores for optional practice (practice). upgradeProgress in levels.js converts older progress.
+// scores for optional practice (practice). upgradeProgress in shared/levels.ts converts older progress.
 export const VOCABULARY_VERSION = 3;
 export const WORDS = [
   {"id": 0, "de": "der Apfel", "en": "apple", "level": "A1", "topic": "Food", "pos": "noun"},

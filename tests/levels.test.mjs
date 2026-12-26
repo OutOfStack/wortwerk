@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { levelProgress, xpForLevel, RANK_TITLES, MAX_LEVEL, XP_REWARDS, rescaleLegacyXp } from '../public/levels.js';
+import { levelProgress, xpForLevel, RANK_TITLES, MAX_LEVEL, XP_REWARDS, rescaleLegacyXp } from '../shared/levels.ts';
 
 test('level 2 costs 30 XP and each further step costs 40% more', () => {
   assert.equal(RANK_TITLES.length, 27);

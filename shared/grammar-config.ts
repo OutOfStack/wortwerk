@@ -15,8 +15,12 @@ export const RULE_SIZES = {
   separable: 80, reflexive: 80, participle: 80,
 };
 export const RULE_IDS = Object.keys(RULE_SIZES);
-export function ruleTarget(id) {
+export function isRuleId(id: string): id is keyof typeof RULE_SIZES {
+  return Object.hasOwn(RULE_SIZES, id);
+}
+
+export function ruleTarget(id: string) {
+  if (!isRuleId(id)) throw new Error(`Unknown grammar rule: ${id}`);
   const size = RULE_SIZES[id];
-  if (!size) throw new Error(`Unknown grammar rule: ${id}`);
   return { size, target: Math.ceil(size * 7 / 8) };
 }

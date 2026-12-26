@@ -14,7 +14,7 @@ Progress shows words in progress, retained words and delayed checks
 behind their pass rate, and passed topics whose reviews are slipping. **This week** counts words
 learned, spaced checks, delayed recall and grammar topics compared with the week before.
 
-The [answer log](../public/answer-log.js) records each graded answer as
+The [answer log](../shared/answer-log.ts) records each graded answer as
 `[id, minute, kind, item, correct, detail]`. It retains up to 3,000 entries for 60 days.
 Random entry IDs prevent double counting when saves are retried or logs are merged.
 The log begins with recorded answers. Older activity cannot be reconstructed.
@@ -28,7 +28,9 @@ saved progress, Wortwerk keeps the account version unchanged and shows the
 unsent local version in the conflicting tab, even after a reload.
 
 Each draft remembers a digest of the submitted snapshot. If the connection drops, finding
-exactly that progress one revision later counts as its own save. Each open tab
+exactly that progress one revision later counts as its own save. When the Worker
+loads a v5 snapshot, it returns the original digest alongside the upgraded progress
+so a lost response during the v6 rollout doesn't trigger a false conflict. Each open tab
 holds a Web Lock on its draft, so a newly opened tab only takes over drafts
 that closed tabs left behind.
 
@@ -51,7 +53,7 @@ the chart. Marking a word known is not counted as activity.
 
 ## Progress upgrades
 
-[upgradeProgress](../public/levels.js) upgrades progress when read. Guests save locally.
+[upgradeProgress](../shared/levels.ts) upgrades progress when read. Guests save locally.
 Accounts persist the upgrade on their next save. Tabs with older progress versions must reload
 before saving. Keep IDs stable for words, grammar topics, units and [short lessons](../public/practice.js).
 
@@ -90,3 +92,11 @@ stay separate from assessment scores.
 short lesson. A resumed round counts. Mistake retries and unfinished rounds leave the best score alone.
 Older saves start with an empty record because the answer log cannot distinguish separate rounds.
 Existing scores, reviews and XP carry over. Older tabs must reload to save.
+
+`grammarVersion: 6` records each first attempt in short practice as an `x` entry with a permanent
+[exercise ID](../shared/practice.ts). The bank maps IDs to exercise types. A listening transcript
+uses `read:<exercise ID>`. Corrections and explicit mistake rounds use `retry` and stay out of
+first-attempt counts. Old lesson IDs and `cafe-reading` remain in history without invented item results.
+The existing guest and account snapshots carry these records. No database migration is needed.
+Only fixed lessons and complete readings update `lessonBest`. The device keeps the selected IDs,
+order and filters in its account-specific resume slot for three days.

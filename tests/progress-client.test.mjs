@@ -4,20 +4,20 @@ import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WORDS, VOCABULARY_VERSION, meaningCue } from '../public/vocabulary.js';
-import * as levels from '../public/levels.js';
-import * as grammar from '../public/grammar-progress.js';
+import * as levels from '../shared/levels.ts';
+import * as grammar from '../shared/grammar-progress.ts';
 import { RULES } from '../public/grammar.js';
 import { articleQuestion } from '../public/grammar-extra.js';
 import { THEORY, genderTip, retryHint } from '../public/grammar-theory.js';
 import { GRAMMAR_EN } from '../public/grammar-translations.js';
 import { topicIcon } from '../public/topic-icons.js';
 import { pickScene, scenePrompt, SCENES } from '../public/scenes.js';
-import * as wordReviews from '../public/word-reviews.js';
-import * as answerLog from '../public/answer-log.js';
+import * as wordReviews from '../shared/word-reviews.ts';
+import * as learning from '../shared/browser.ts';
 import { UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence } from '../public/units.js';
 import { LESSONS } from '../public/practice.js';
 
-const source = (await readFile('public/app.js', 'utf8')).replace(/^import .* from '\.\/(vocabulary|levels|grammar|grammar-progress|grammar-theory|grammar-translations|topic-icons|scenes|word-reviews|answer-log|units|practice)\.js';\n/gm, '');
+const source = (await readFile('public/app.js', 'utf8')).replace(/^import [^;]+ from '\.\/(vocabulary|learning|grammar|grammar-theory|grammar-translations|topic-icons|scenes|units|practice)\.js';\r?\n/gm, '');
 const empty = () => ({ xp: 0, xpVersion: 2, vocabularyVersion: VOCABULARY_VERSION, knownWordIds: [], answered: 0, correct: 0, wordMastery: {}, grammarVersion: 3, grammarProgress: {}, streak: 1, sound: true, activity: [0,0,0,0,0,0,0] });
 const user = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'alice@example.test' };
 const response = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
@@ -259,8 +259,8 @@ function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {},
   const storage = options.storage ?? new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)], ...Object.entries(stored)]);
   const context = vm.createContext({
     structuredClone, TextEncoder, setTimeout, clearTimeout, fetch, crypto: 'crypto' in options ? options.crypto : { randomUUID }, confirm: options.confirm,
-    ...levels, ...grammar, RULES, THEORY, genderTip, retryHint, meaningCue, GRAMMAR_EN, topicIcon, pickScene, scenePrompt, SCENES, VOCABULARY_VERSION,
-    ...wordReviews, ...answerLog, UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence, LESSONS,
+    ...learning, RULES, THEORY, genderTip, retryHint, meaningCue, GRAMMAR_EN, topicIcon, pickScene, scenePrompt, SCENES, VOCABULARY_VERSION,
+    UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence, LESSONS,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
     localStorage: { get length() { return storage.size; }, key: i => [...storage.keys()][i], getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     window: { addEventListener() {}, ...windowExtras }, location: { assign() {} },
@@ -509,6 +509,42 @@ const lockManager = (beforeGrant = () => {}) => {
   } };
 };
 const conflictButton = (app, label) => app.elements.get('#syncStatus').children.find(button => button.textContent === label);
+
+test('a draft fingerprint from the JavaScript client still matches only its own save', () => {
+  const progress = {
+    xp: 123, xpVersion: 2, vocabularyVersion: 3, knownWordIds: [], answered: 0, correct: 0,
+    wordMastery: {}, wordCorrectCounts: {}, grammarVersion: 6, grammarProgress: {}, grammarReviews: {},
+    wordCards: {}, lessonBest: {}, streak: 1, sound: true, activity: [0, 0, 0, 0, 0, 0, 0],
+  };
+  const sent = { revision: 3, hashes: ['1hxbd8m.12en32n'] };
+  assert.deepEqual(learning.noteSend(null, 3, progress), sent);
+  assert.equal(learning.landed(sent, { revision: 4, progress }), true);
+  assert.equal(learning.landed(sent, { revision: 5, progress }), false);
+  assert.equal(learning.landed(sent, { revision: 4, progress: { ...progress, xp: 124 } }), false);
+});
+
+test('a v5 draft resumes after a lost response and only sends later answers at the upgraded revision', async () => {
+  const saved = { ...learning.defaultState, grammarVersion: 5, xp: 45 };
+  const sent = { revision: 3, hashes: ['wewsmq.hcflv4'] };
+  assert.deepEqual(learning.noteSend(null, 3, saved), sent);
+  const latest = { userId: user.id, revision: 4, progress: learning.upgradeProgress(saved), storedHash: sent.hashes[0] };
+  for (const xp of [45, 46]) {
+    const posts = [];
+    const app = boot(async (path, init) => {
+      if (path === '/api/auth/me') return response({ user });
+      if (init?.method !== 'POST') return response(latest);
+      posts.push(JSON.parse(init.body));
+      return response({ saved: true, revision: 5 });
+    }, undefined, {}, {
+      'wortwerk-account-draft:v5': JSON.stringify({ account: user, revision: 3, dirty: true, state: { ...saved, xp }, sent }),
+    });
+    await settle();
+    await app.evaluate('flushProgress()');
+    assert.equal(app.evaluate('conflict'), false);
+    assert.equal(drafts(app).length, 0);
+    assert.deepEqual(posts, xp === 45 ? [] : [{ userId: user.id, revision: 4, progress: { ...latest.progress, xp } }]);
+  }
+});
 
 test('a save that lands after the tab closed is not reported as a conflict on the next launch', async () => {
   for (const extra of [false, true]) {
@@ -1704,8 +1740,69 @@ test('short lessons earn XP, show the evidence after answering and leave assessm
   }
   assert.equal(app.evaluate('state.answered'), answers);
   assert.equal(app.evaluate('state.xp'), xp);
-  assert.equal(app.evaluate('state.answerLog.every(entry=>entry[2]==="x" && LESSONS[entry[3]])'), true);
+  assert.equal(app.evaluate('state.answerLog.every(entry=>entry[2]==="x" && EXERCISES.has(entry[3]))'), true);
   assert.equal(records(), before);
+});
+
+test('selected questions resume in order for the same learner and retries leave first attempts alone', async () => {
+  const guest = async () => response({ user: null });
+  const app = boot(guest, { ...empty(), grammarVersion: 5, lessonBest: { cafe: 5 } });
+  await settle();
+  app.evaluate("startPractice({bank:'cafe',level:'A2',topic:'Shopping'})");
+  const order = app.evaluate('JSON.stringify(session.items)');
+  assert.equal(app.evaluate('session.items.length'), 6);
+  app.evaluate("answer('wrong');exitSession()");
+  const signedIn = boot(async path => response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: empty(), revision: 1 }),
+    undefined, {}, {}, { storage: app.storage });
+  await settle();
+  assert.equal(signedIn.evaluate('savedSession()'), null);
+  assert.equal(signedIn.evaluate('practiceSummary()'), '');
+  const reloaded = boot(guest, undefined, {}, {}, { storage: app.storage });
+  await settle();
+  reloaded.evaluate('resumeSession()');
+  assert.equal(reloaded.evaluate('JSON.stringify(session.items)'), order);
+  assert.equal(reloaded.evaluate('session.index'), 1);
+  assert.equal(reloaded.evaluate('session.current.id'), JSON.parse(order)[1].id);
+  for (let i = 1; i < 6; i++) {
+    reloaded.evaluate('answer(session.current.answer)');
+    reloaded.elements.get('#next').onclick();
+  }
+  const summary = reloaded.evaluate('practiceSummary()');
+  assert.match(summary, /Listen · /);
+  reloaded.evaluate('retryMistakes()');
+  assert.equal(reloaded.evaluate('session.current.id'), JSON.parse(order)[0].id);
+  reloaded.evaluate('answer(session.current.answer)');
+  reloaded.elements.get('#next').onclick();
+  assert.equal(reloaded.evaluate('practiceSummary()'), summary);
+  assert.equal(reloaded.evaluate('state.lessonBest.cafe'), 5);
+  reloaded.elements.get('#again').onclick();
+  assert.equal(reloaded.evaluate("session.items.every(ref=>EXERCISES.get(ref.id).item.topic==='Shopping' && EXERCISES.get(ref.id).item.level==='A2')"), true);
+});
+
+test('selected reading saves individual answers and a complete passage score to the signed-in account', async () => {
+  const posts = [];
+  const app = boot(async (path, init) => {
+    if (init?.method !== 'POST') return response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: empty(), revision: 0 });
+    posts.push(JSON.parse(init.body));
+    return response({ saved: true, revision: posts.length });
+  });
+  await settle();
+  app.evaluate("startPractice({bank:'reading',level:'A1',topic:'Everyday'})");
+  const lesson = app.evaluate('session.lesson');
+  for (const item of LESSONS[lesson].items) {
+    assert.equal(app.evaluate('session.current.id'), item.id);
+    app.evaluate('answer(session.current.answer)');
+    app.elements.get('#next').onclick();
+  }
+  await app.evaluate('flushProgress()');
+  const { userId, progress } = posts.at(-1);
+  assert.equal(userId, user.id);
+  assert.deepEqual(progress.answerLog.map(entry => entry[3]), LESSONS[lesson].items.map(item => item.id));
+  assert.deepEqual(progress.lessonBest, { [lesson]: 3 });
+  assert.equal(progress.xp, 4);
+  assert.deepEqual(progress.wordCards, {});
+  assert.deepEqual(progress.grammarProgress, {});
+  assert.match(app.evaluate('practiceSummary()'), /Reading · comprehension.*2 of 2 right.*Reading · response.*1 of 1 right/);
 });
 
 test('Today shows the best full lesson score across resumes and reloads, excluding mistake retries', async () => {
@@ -1758,7 +1855,7 @@ test('café recordings replay slowly, stop on exit and resume at the next questi
   app.elements.get('#readInstead').onclick();
   assert.ok(app.elements.get('#audioStatus').innerHTML.includes(LESSONS.cafe.items[0].de));
   app.evaluate("answer('Coffee');exitSession();resumeSession()");
-  assert.equal(app.evaluate('state.answerLog[0][3]'), 'cafe-reading');
+  assert.equal(app.evaluate('state.answerLog[0][3]'), 'read:listen-01');
   assert.equal(played.at(-1).url, '/audio/cafe-2.mp3');
   app.evaluate('exitSession()');
   assert.equal(played.at(-1).paused, true);
@@ -1862,6 +1959,22 @@ test('exiting during a grammar hint preserves the ten-question limit', async () 
   }
   assert.equal(app.evaluate('savedSession()'), null);
   assert.equal(app.evaluate('state.answered'), 10);
+});
+
+test('the sentence workshop accepts reviewed variants without relaxing word order or verb endings', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  for (const [id, valid, invalid] of [
+    ['sentence-98', 'Spielt ihr gerne Tennis?', 'Spielen ihr gerne Tennis?'],
+    ['sentence-100', 'Wenn ich Zeit habe, dann spiele ich Gitarre.', 'Wenn ich Zeit habe, dann ich spiele Gitarre.'],
+  ]) {
+    app.evaluate(`startExtra('sentences',{bank:'sentences'},[EXERCISES.get('${id}').item])`);
+    assert.equal(app.evaluate(`matchesAnswer('${invalid}')`), false);
+    app.evaluate(`answer('${valid}')`);
+    assert.equal(app.evaluate('session.roundCorrect'), 1);
+    assert.equal(app.evaluate('state.answerLog.at(-1)[3]'), id);
+  }
+  assert.equal(app.evaluate('state.xp'), 4);
 });
 
 test('sentence rewrites give a clue and grade only the first try, including the final item', async () => {

@@ -182,12 +182,30 @@ grammar assessments unchanged.
 
 - **Match pairs** uses five German–English pairs from words already seen.
 - **Word order** builds sentences from shuffled words drawn from A1 and started topics.
-- **Listen and understand** has six recorded café questions.
-- **Sentence workshop** has nine exercises. The five full-sentence rewrites offer one hinted retry.
+- **Listen and understand** has 50 recorded questions about cafés, shopping, transport and appointments.
+- **Sentence workshop** has 100 exercises. Full-sentence rewrites offer one hinted retry.
   Only the first answer counts towards XP and the lesson score.
-- **Germany & German life** has four readings about neighbours, Berlin, Switzerland and Sunday breakfast.
+- **Short reading** has ten everyday stories and ten cultural readings. Each text stays with its two
+  comprehension questions and a typed response.
 
-Today shows the best full-round score for each short listening, sentence or reading lesson.
+In **Today → Short practice**, choose an activity, level and topic. The [selector](../shared/practice-selection.ts)
+draws up to six questions or one whole reading. Up to two recent misses from the last 14 days can
+return. Missed texts wait for an intervening reading where possible. Fresh items come before older
+completed ones, with the oldest reused first. **Next round** keeps the filters.
+
+**Adaptive** starts with A1 when available. After five first attempts in that activity, it uses the
+latest 20. At 60% accuracy it aims for one A2 question and at 80% for three or an A2 reading.
+It prefers familiar vocabulary and looks for 98% familiar words in a fresh reading, then 95%.
+For fresh readings, these targets take priority over the adaptive level. Choosing A1 or A2 explicitly
+keeps every reading at that level.
+The estimate compares learned and marked-known cards with the text using [common inflections](../public/reading-forms.js).
+It excludes listed names and standalone articles. Other unmatched words count as unfamiliar.
+When no text reaches the target, the closest available text at the preferred level is still playable.
+
+**Progress → Short practice** shows correct and attempted counts by exercise type. Reading a transcript
+counts separately. It marks the question as seen without adding or clearing a listening mistake.
+**Choose a specific lesson or reading** shows best scores for the original café
+and sentence sets and each complete reading.
 A perfect result earns **✓ Completed**. You can resume an unfinished round. Retrying only
 missed questions leaves the best score unchanged.
 
@@ -215,7 +233,7 @@ into a text or voice chat with an AI assistant. The external chat earns no XP an
 
 ## Pronunciation
 
-**Listen and understand** plays six German MP3s generated with OpenAI Sound and served from
+**Listen and understand** plays German MP3s generated with OpenAI Sound and served from
 `public/audio/`. No speech generation service or API key is needed at runtime. Play slowly runs at
 75% speed. If a clip cannot play, the app tries a German device voice. **Read instead** reveals the
 German prompt and records the exercise as reading. The English translation follows the answer.

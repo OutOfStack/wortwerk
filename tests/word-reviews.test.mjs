@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { firstCheck, reviewWord, cardFromLegacy, upgradeWordReviews, isDue, isRetained, INITIAL_DIFFICULTY, LEGACY_REVIEW_DAYS, RETAINED_STABILITY, MAX_INTERVAL_DAYS } from '../public/word-reviews.js';
-import { upgradeProgress } from '../public/levels.js';
+import { firstCheck, reviewWord, cardFromLegacy, upgradeWordReviews, isDue, isRetained, INITIAL_DIFFICULTY, LEGACY_REVIEW_DAYS, RETAINED_STABILITY, MAX_INTERVAL_DAYS } from '../shared/word-reviews.ts';
+import { upgradeProgress } from '../shared/levels.ts';
 import { VOCABULARY_VERSION } from '../public/vocabulary.js';
 
 // ts-fsrs 5.4.2 dist/index.mjs, after the provenance header. Changing the vendored code must be deliberate.

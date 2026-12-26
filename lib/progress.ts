@@ -1,19 +1,21 @@
 import { z } from 'zod';
 import { failure, getUser, guardMutation, HttpError, json, readJson } from './auth';
 import { WORDS, VOCABULARY_VERSION } from '../public/vocabulary';
-import { upgradeProgress, XP_VERSION } from '../public/levels';
-import { GRAMMAR_VERSION, RULE_IDS, ruleTarget, GRAMMAR_REVIEW_DAYS, REVIEW_RECENT } from '../public/grammar-progress';
-import { PREVIOUS_RULE_SIZES } from '../public/grammar-config';
-import { LOG_ID, LOG_KINDS, LOG_LIMIT } from '../public/answer-log';
-import { MAX_INTERVAL_DAYS } from '../public/word-reviews';
+import { upgradeProgress, XP_VERSION } from '../shared/levels';
+import { progressDigest } from '../shared/sync';
+import { GRAMMAR_VERSION, ruleTarget, GRAMMAR_REVIEW_DAYS, REVIEW_RECENT } from '../shared/grammar-progress';
+import { isRuleId, PREVIOUS_RULE_SIZES } from '../shared/grammar-config';
+import { LOG_ID, LOG_KINDS, LOG_LIMIT } from '../shared/answer-log';
+import { MAX_INTERVAL_DAYS } from '../shared/word-reviews';
 import { UNIT_IDS } from '../public/units';
 import { LESSONS } from '../public/practice';
+import { EXERCISES } from '../shared/practice';
 
 const score = z.number().int().min(0).max(100);
 const counter = z.number().int().min(0).max(1_000_000_000);
 const wordIds = new Set(WORDS.map(word => String(word.id)));
 const wordId = z.string().refine(id => wordIds.has(id));
-const ruleId = z.string().refine(key => RULE_IDS.includes(key));
+const ruleId = z.string().refine((key): boolean => isRuleId(key));
 const ruleProgress = z.object({
   // Accept old 80-answer histories on read; upgradeProgress trims them by topic.
   answers: z.array(z.boolean()).max(80),
@@ -23,12 +25,12 @@ const ruleProgress = z.object({
 const grammarProgress = z.record(ruleId, ruleProgress);
 const currentGrammarProgress = grammarProgress.superRefine((entries, context) => {
   for (const [id, entry] of Object.entries(entries)) {
-    if (!RULE_IDS.includes(id)) continue; // The key schema reports unknown IDs.
+    if (!isRuleId(id)) continue; // The key schema reports unknown IDs.
     const { size, target } = ruleTarget(id);
     const correct = entry.answers.filter(Boolean).length;
     // Expanded topics may still carry a shorter history or a pass earned before
     // expansion. New answers fill that history naturally; never invent outcomes.
-    const previousSize = PREVIOUS_RULE_SIZES[id as keyof typeof PREVIOUS_RULE_SIZES];
+    const previousSize = PREVIOUS_RULE_SIZES[id];
     if (entry.answers.length < Math.min(entry.attempts, previousSize)
       || entry.answers.length > Math.min(entry.attempts, size)
       || (entry.passed && entry.attempts < previousSize)
@@ -43,8 +45,8 @@ const wordCard = z.tuple([counter, z.number().positive().max(36_500), z.number()
   .refine(([due, , , last, reps, lapses]) => reps > lapses && last <= due && due - last <= MAX_INTERVAL_DAYS);
 // Review of a passed grammar topic: [due day, step, recent answers as 1s and 0s].
 const grammarReview = z.tuple([counter, z.number().int().min(0).max(GRAMMAR_REVIEW_DAYS.length - 1), z.string().regex(new RegExp(`^[01]{0,${REVIEW_RECENT}}$`))]);
-// One answer: [id, minute, kind, item, correct, detail]; see public/answer-log.js.
-const logEntry = z.tuple([z.string().regex(LOG_ID), counter, z.enum(LOG_KINDS as [string, ...string[]]),
+// One answer: [id, minute, kind, item, correct, detail]; see shared/answer-log.ts.
+const logEntry = z.tuple([z.string().regex(LOG_ID), counter, z.enum(LOG_KINDS),
   z.union([z.number().int().min(0).max(1_000_000), z.string().min(1).max(40)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100_000)])
   .refine(([, , kind, item, , detail]) => {
     if (kind === 'w' || kind === 'c') return typeof item === 'number' && wordIds.has(String(item)) && (kind === 'c' || detail <= 6);
@@ -52,8 +54,8 @@ const logEntry = z.tuple([z.string().regex(LOG_ID), counter, z.enum(LOG_KINDS as
     if (kind === 'd') return item === 0;
     if (typeof item !== 'string') return false;
     if (kind === 'u') return UNIT_IDS.includes(item);
-    if (kind === 'x') return ['match', 'order', 'retry', 'cafe-reading'].includes(item) || Object.hasOwn(LESSONS, item);
-    return RULE_IDS.includes(item);
+    if (kind === 'x') return EXERCISES.has(item) || ['match', 'order', 'retry', 'cafe-reading'].includes(item) || Object.hasOwn(LESSONS, item);
+    return isRuleId(item);
   });
 const answerLog = z.array(logEntry).max(LOG_LIMIT).refine(entries => new Set(entries.map(entry => entry[0])).size === entries.length);
 // Optional practice scores: [correct, answered, completed rounds] for units and dictation.
@@ -80,7 +82,7 @@ const progressFields = z.object({
   vocabularyVersion: z.union([z.literal(1), z.literal(2), z.literal(VOCABULARY_VERSION)]).optional(),
   knownWordIds: z.array(wordId).max(WORDS.length).refine(ids => new Set(ids).size === ids.length).optional(),
   ruleMastery: z.record(ruleId, score).optional(),
-  grammarVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(GRAMMAR_VERSION)]).optional(),
+  grammarVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(GRAMMAR_VERSION)]).optional(),
   grammarProgress: grammarProgress.optional(),
   streak: counter, sound: z.boolean(), activity: z.array(counter).length(7),
   activityLog: activityLog.optional(),
@@ -88,7 +90,7 @@ const progressFields = z.object({
   streakFreezeDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 }).strict();
 // Old stored progress is upgraded on read and persisted with its next save.
-export const progressSchema = progressFields.refine(consistent).transform(upgradeProgress);
+const storedProgressSchema = progressFields.refine(consistent);
 const payloadSchema = z.object({ userId: z.string().uuid(), revision: counter,
   progress: progressFields.omit({ ruleMastery: true, wordReviews: true }).extend({
     grammarVersion: z.literal(GRAMMAR_VERSION), grammarProgress: currentGrammarProgress,
@@ -96,13 +98,19 @@ const payloadSchema = z.object({ userId: z.string().uuid(), revision: counter,
   }).refine(consistent).refine(data => Object.keys(data.grammarReviews ?? {}).every(id => data.grammarProgress[id]?.passed)),
 }).strict();
 
+export type StoredProgress = z.output<typeof progressFields>;
+export type SavedProgress = z.output<typeof payloadSchema>['progress'];
+
 export async function progressGet(db: D1Database, request: Request) {
   try {
     const user = await getUser(db, request);
     if (!user) throw new HttpError(401, 'Please sign in to load your progress.');
     const row = await db.prepare('SELECT payload, revision FROM learner_progress WHERE user_id = ?')
       .bind(user.id).first<{ payload: string; revision: number }>();
-    return json({ userId: user.id, progress: row ? progressSchema.parse(JSON.parse(row.payload)) : null, revision: row?.revision || 0 });
+    const stored = row ? storedProgressSchema.parse(JSON.parse(row.payload)) : null;
+    // A v5 draft may still be waiting for acknowledgement of its pre-upgrade snapshot.
+    const storedHash = stored?.grammarVersion === 5 ? progressDigest(stored) : undefined;
+    return json({ userId: user.id, progress: stored ? upgradeProgress(stored) : null, revision: row?.revision || 0, storedHash });
   } catch (error) { return failure(error); }
 }
 

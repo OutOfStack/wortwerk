@@ -75,6 +75,7 @@ export function retryHint(id,prompt,answer,slip){
    if(prompt.includes('; equal'))return 'An equality comparison uses the basic adjective. Check whether you added an ending.';
    if(prompt.includes('superlative'))return prompt.includes('am ___')?'The word before the adjective is already there. Type only the highest degree of the adjective.':'Use the two-word form for the highest degree. Check the ending and the vowel.';
    if(prompt.includes('teuer'))return 'Check whether the final e of the stem drops out before the comparative ending.';
+   if(prompt.includes('Sprich bitte'))return 'The sleeping baby is a clue about volume. How does the comparative ending fit after the final e?';
    return 'Compare two things. Check the comparative ending and whether the vowel changes.';
   case 'prepositions':return 'Use the English cue to identify the relationship. Check whether the case of the following words fits your choice.';
   case 'local':return prompt.includes('(Wo')?'Is this a location or a new destination? Choose the case, then check the gender.':'The article is already there. Picture the position described by the English cue and supply the preposition.';

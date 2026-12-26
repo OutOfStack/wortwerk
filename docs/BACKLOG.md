@@ -1,12 +1,12 @@
 # Backlog
 
-**[Phase 1B](practice-roadmap.md#phase-1b-content-expansion) is the next content milestone.** Finish the independent language review from G4 before publishing the first batch. Account work can proceed independently.
+**The first 1B batch and 1C selection are ready for personal use.** Three independent AI reviewers checked the German and audio. Get a human review before wider publication. Measure recall on fresh items after a week before expanding the banks. Account work can proceed independently.
 
 ## Practice and content
 
 - **[G4. German-language review](practice-roadmap.md#g4-check-the-full-bank).** Have a German speaker check the revised article and comparative prompts, the Perfekt exceptions and the sentence rewrite hints for alternative valid answers.
-- **[Phase 1B. Expand the exercise banks](practice-roadmap.md#phase-1b-content-expansion).** Grow to 50 listening questions, 100 sentence exercises and 20 readings, including the pilot. Review German, audio, answer choices and factual sources before publishing each batch.
-- **[Phase 1C. Select exercises](practice-roadmap.md#phase-1c-exercise-selection).** After the first batch, add topic and level selection, familiar-word reading, varied short rounds and targeted retries. Track first attempts by exercise type. The current lesson-level log cannot identify individual misses. Test selection before scaling up the banks.
+- **[Phase 1B. Before wider publication](practice-roadmap.md#phase-1b-content-expansion).** Have a German speaker check the new scripts, recordings, levels, prompts and alternative answers alongside G4. Keep the larger targets for later batches.
+- **[Phase 1C. Evaluate selection](practice-roadmap.md#phase-1c-exercise-selection).** Check the adaptive thresholds and how often fresh items return. Even with the whole catalogue learned, only five of 20 texts reach 95% estimated familiarity. Check the word mapping and glosses with learners.
 - **[Phase 2. Pictures and sound contrasts](practice-roadmap.md#phase-2-recognise-and-recall).** Try picture vocabulary, similar-sounding words, compound words, clues and personal challenges. Evaluate whether recordings should cover the wider vocabulary and sentence banks. Keep browser speech available.
 - **[Phase 3. Everyday missions](practice-roadmap.md#phase-3-complete-a-mission).** Build on the six practical units with scene descriptions, a café tray, shopping lists and directions. Start with one café mission and vary the order on a return visit.
 - **[Phase 4. Explore and revisit](practice-roadmap.md#phase-4-explore-and-revisit).** Try a city map, cultural postcards, weekly mixed practice and achievements backed by actual history.
@@ -44,12 +44,16 @@
 
 | Area | Verified behaviour |
 | --- | --- |
-| [Learning history](../public/answer-log.js) | The saved progress snapshot includes an answer log with unique entry IDs and deduplication. |
-| [Word checks](../public/word-reviews.js) | FSRS schedules typed checks with 90% desired retention. |
+| [Shared TypeScript](../shared/browser.ts) | The browser, Worker and tests share typed progress and scoring code. Browser storage and rendering remain in `public/app.js`. |
+| [Draft recovery](progress.md#offline-progress-and-sync-conflicts) | A v5 save with a lost response is recognised after the v6 upgrade only when the original snapshot and next revision match. |
+| [Learning history](../shared/answer-log.ts) | The saved progress snapshot includes an answer log with unique entry IDs and deduplication. |
+| [Word checks](../shared/word-reviews.ts) | FSRS schedules typed checks with 90% desired retention. |
 | [Vocabulary additions](practice.md#adding-vocabulary) | CI checks new noun forms, article prompts, retry hints, compound heads and spelling exceptions across the catalogue. |
-| [Grammar reviews](../public/grammar-progress.js) | Passed topics return in three-question sets on their own schedule. |
+| [Grammar reviews](../shared/grammar-progress.ts) | Passed topics return in three-question sets on their own schedule. |
 | [Typed practice](../public/app.js) | Grammar accepts ae/oe/ue for umlauts and rejects plain vowels. A hinted second try leaves the first score intact. |
 | [Practical units](../public/units.js) and [conversation prompts](../public/scenes.js) | Six units combine words, gaps, sentence building and scripted replies. Matching scenes offer a prompt after a round. |
 | [Phase 1A](practice-roadmap.md#phase-1a-exercise-mechanics) | Six prerecorded café questions, nine sentence exercises and four readings are available alongside device-voice dictation. Today shows best scores and marks perfect rounds complete. |
+| [Phase 1B](practice-roadmap.md#phase-1b-content-expansion) | 50 local recordings, 100 sentence exercises and 20 readings including the pilot. The 16 reply tasks use the spoken question to distinguish plausible options. Each cultural reading links to a checked source. |
+| [Phase 1C](practice-roadmap.md#phase-1c-exercise-selection) | Short practice offers adaptive or explicit levels, topic filters, recent misses and resumable selections. Selection and first-attempt counts use up to 60 days of history. Transcript use leaves listening mistakes unchanged. |
 | [G1](practice-roadmap.md#g1-correct-the-guidance) and [G2](practice-roadmap.md#g2-explain-the-decision) | First pass through all 25 grammar topics. Updated rules and examples accompany a **How to choose** guide on each card. |
-| [G3](practice-roadmap.md#g3-improve-retry-hints) and [G4 checks](practice-roadmap.md#g4-check-the-full-bank) | Topic-specific hints cover typed grammar and five sentence rewrites. Regression tests check the bank for answer leaks, mismatched instructions and scoring changes. |
+| [G3](practice-roadmap.md#g3-improve-retry-hints) and [G4 checks](practice-roadmap.md#g4-check-the-full-bank) | Topic-specific hints cover typed grammar and 29 sentence rewrites. Regression tests check the bank for answer leaks, mismatched instructions and scoring changes. |

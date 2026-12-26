@@ -3,7 +3,21 @@
 // rating is binary: right is Good and wrong is Again. Hard and Easy are never used.
 // Days are whole local calendar days (see dayNumber in app.js); FSRS sees each one as noon UTC of that
 // day, so intervals come out in whole days and no clock or network is needed offline.
-import { fsrs, generatorParameters, createEmptyCard, Rating, State } from './ts-fsrs.js';
+import { fsrs, generatorParameters, createEmptyCard, Rating, State } from '../public/ts-fsrs.js';
+
+export type WordCard = [due: number, stability: number, difficulty: number, last: number, reviews: number, lapses: number];
+type LegacyReview = [due: number, step: number];
+type WordHistory = {
+  wordReviews?: Record<string, LegacyReview>;
+  wordCards?: Record<string, WordCard>;
+};
+type ScheduledCard = {
+  scheduled_days: number;
+  stability: number;
+  difficulty: number;
+  reps: number;
+  lapses: number;
+};
 
 export const DESIRED_RETENTION = 0.9;
 // Learned words still come back at least once a year.
@@ -19,43 +33,43 @@ const scheduler = fsrs(generatorParameters({
   request_retention: DESIRED_RETENTION, maximum_interval: MAX_INTERVAL_DAYS, enable_short_term: false, enable_fuzz: false,
 }));
 const DAY = 86_400_000;
-const asDate = day => new Date(day * DAY + DAY / 2);
-const rounded = value => Math.round(value * 100) / 100;
+const asDate = (day: number) => new Date(day * DAY + DAY / 2);
+const rounded = (value: number) => Math.round(value * 100) / 100;
 
 // A saved card is [due day, stability in days, difficulty 1–10, last review day, reviews, lapses].
 // ts-fsrs keeps Good one day beyond Hard, which can step past maximum_interval, so the cap is applied here.
-function save(card, today) {
+function save(card: ScheduledCard, today: number): WordCard {
   return [today + Math.min(card.scheduled_days, MAX_INTERVAL_DAYS), Math.max(0.01, rounded(card.stability)), rounded(card.difficulty), today, card.reps, card.lapses];
 }
-function restore([due, stability, difficulty, last, reps, lapses]) {
+function restore([due, stability, difficulty, last, reps, lapses]: WordCard) {
   return { due: asDate(due), stability, difficulty, elapsed_days: 0, scheduled_days: due - last, learning_steps: 0, reps, lapses, state: State.Review, last_review: asDate(last) };
 }
 
 // The sixth correct answer that completes the learning ladder is the word's first successful recall.
-export function firstCheck(today) {
+export function firstCheck(today: number) {
   return save(scheduler.next(createEmptyCard(asDate(today)), asDate(today), Rating.Good).card, today);
 }
 
 // A due check: the answer moves the card. Reviews before the due day never reach this.
-export function reviewWord(saved, today, recalled) {
+export function reviewWord(saved: WordCard, today: number, recalled: boolean) {
   const day = Math.max(today, saved[3]);
   return save(scheduler.next(restore(saved), asDate(day), recalled ? Rating.Good : Rating.Again).card, day);
 }
 
 export const INITIAL_DIFFICULTY = firstCheck(0)[2];
-export const isDue = (saved, today) => Boolean(saved) && saved[0] <= today;
-export const isRetained = saved => Boolean(saved) && saved[1] >= RETAINED_STABILITY;
+export const isDue = (saved: WordCard | undefined, today: number) => !!saved && saved[0] <= today;
+export const isRetained = (saved: WordCard | undefined) => !!saved && saved[1] >= RETAINED_STABILITY;
 
 // Old checks were [due day, step]. The due day is kept exactly. Stability is the interval the step was
 // waiting out, because FSRS defines stability as the interval at which recall falls to 90%. The last
 // review day is estimated from that interval. No review events are invented for the answer log.
-export function cardFromLegacy([due, step]) {
+export function cardFromLegacy([due, step]: LegacyReview): WordCard {
   const interval = LEGACY_REVIEW_DAYS[Math.min(step, LEGACY_REVIEW_DAYS.length - 1)];
   return [due, interval, INITIAL_DIFFICULTY, Math.max(0, due - interval), step + 1, 0];
 }
 
 // Moves the old wordReviews into wordCards once. A card that already exists wins.
-export function upgradeWordReviews(progress) {
+export function upgradeWordReviews<T extends WordHistory>(progress: T) {
   const { wordReviews, ...rest } = progress;
   const wordCards = { ...(progress.wordCards || {}) };
   for (const [id, entry] of Object.entries(wordReviews || {})) wordCards[id] ??= cardFromLegacy(entry);

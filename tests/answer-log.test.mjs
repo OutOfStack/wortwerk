@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { logId, logEntry, appendLog, mergeLogs, entriesBetween, tally, LOG_DAYS, LOG_LIMIT, LOG_ID } from '../public/answer-log.js';
+import { logId, logEntry, appendLog, mergeLogs, entriesBetween, tally, LOG_DAYS, LOG_LIMIT, LOG_ID } from '../shared/answer-log.ts';
 
 const MINUTE = 60_000, DAY = 86_400_000, now = Date.UTC(2026, 11, 22, 12);
 

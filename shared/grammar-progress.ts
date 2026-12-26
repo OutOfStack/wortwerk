@@ -1,7 +1,7 @@
-import { RULE_IDS, ruleTarget } from './grammar-config.js';
-export { RULE_IDS, ruleTarget } from './grammar-config.js';
-// Version 5 keeps best scores for completed short lessons.
-export const GRAMMAR_VERSION = 5;
+import { RULE_IDS, ruleTarget } from './grammar-config.ts';
+export { RULE_IDS, ruleTarget } from './grammar-config.ts';
+// Version 6 identifies individual exercises. Older lesson entries stay as recorded.
+export const GRAMMAR_VERSION = 6;
 // A passed topic comes back for a short review: 7 days after the pass, then 21, 60 and 120 days
 // apart while reviews go well. A review set that goes badly brings it back in REVIEW_RETRY_DAYS.
 // Reviews never touch the topic's assessment window, deck position or its permanent pass.
@@ -10,7 +10,17 @@ export const REVIEW_SET = 3;
 export const REVIEW_RETRY_DAYS = 3;
 export const REVIEW_RECENT = 12;
 
-export function grammarStatus(progress, id) {
+export type RuleProgress = { answers: boolean[]; attempts: number; passed: boolean };
+export type GrammarReview = [due: number, step: number, recent: string];
+type GrammarData = {
+  grammarProgress: Record<string, RuleProgress>;
+  grammarReviews: Record<string, GrammarReview>;
+  lessonBest: Record<string, number>;
+};
+type GrammarHistory = Partial<GrammarData> & { grammarVersion?: number; ruleMastery?: Record<string, number> };
+type CurrentGrammar = GrammarData & { grammarVersion: typeof GRAMMAR_VERSION };
+
+export function grammarStatus(progress: RuleProgress | undefined, id: string) {
   const { size, target } = ruleTarget(id);
   const answers = progress?.answers || [];
   const correct = answers.filter(Boolean).length;
@@ -23,7 +33,7 @@ export function grammarStatus(progress, id) {
 }
 
 // Deterministic so a reload mid-cycle resumes the same exercise.
-function seededOrder(length, seed) {
+function seededOrder(length: number, seed: string) {
   let state = 2166136261;
   for (const char of seed) state = Math.imul(state ^ char.charCodeAt(0), 16777619);
   const random = () => {
@@ -42,13 +52,13 @@ function seededOrder(length, seed) {
 
 // Break template answer sequences in affected first rounds. Keep later-cycle
 // seeds unchanged so their saved positions still point to the same exercise.
-export function exerciseDeck(rule, cycle) {
+export function exerciseDeck<T>(rule: { id: string; qs: T[]; extra?: T[] }, cycle: number): T[] {
   if (!cycle && !['present', 'reflexive', 'local', 'countable'].includes(rule.id)) return rule.qs;
   const pool = cycle ? [...rule.qs, ...(rule.extra || [])] : rule.qs;
   return seededOrder(pool.length, `${rule.id}:${cycle}`).slice(0, rule.qs.length).map(index => pool[index]);
 }
 
-export function recordGrammarAnswer(progress, correct, id) {
+export function recordGrammarAnswer(progress: RuleProgress | undefined, correct: boolean, id: string): RuleProgress {
   const { size, target } = ruleTarget(id);
   const answers = [...(progress?.answers || []), correct].slice(-size);
   return {
@@ -60,28 +70,28 @@ export function recordGrammarAnswer(progress, correct, id) {
 }
 
 // A review record is [due day, step, recent review answers as a string of 1s and 0s, newest last].
-export function firstReview(today) { return [today + GRAMMAR_REVIEW_DAYS[0], 0, '']; }
+export function firstReview(today: number): GrammarReview { return [today + GRAMMAR_REVIEW_DAYS[0], 0, '']; }
 
 // One review answer joins the recent record; the schedule waits for the whole set.
-export function recordReviewAnswer(entry, correct) {
+export function recordReviewAnswer(entry: GrammarReview, correct: boolean): GrammarReview {
   const [due, step, recent] = entry;
   return [due, step, (recent + (correct ? '1' : '0')).slice(-REVIEW_RECENT)];
 }
 
 // After a full set: two of three right moves the review a step further; otherwise it returns soon.
-export function finishReviewSet(entry, answers, today) {
+export function finishReviewSet(entry: GrammarReview, answers: readonly boolean[], today: number): GrammarReview {
   const [, step, recent] = entry;
   const held = answers.filter(Boolean).length * 3 >= answers.length * 2;
   const next = held ? Math.min(step + 1, GRAMMAR_REVIEW_DAYS.length - 1) : 0;
   return [today + (held ? GRAMMAR_REVIEW_DAYS[next] : REVIEW_RETRY_DAYS), next, recent];
 }
 
-export function reviewStrength(entry) {
+export function reviewStrength(entry: GrammarReview | undefined) {
   const recent = entry?.[2] || '';
   return { correct: [...recent].filter(mark => mark === '1').length, answered: recent.length };
 }
 
-export function upgradeGrammar(progress) {
+export function upgradeGrammar<T extends GrammarHistory>(progress: T): Omit<T, keyof GrammarHistory> & CurrentGrammar {
   const grammarProgress = Object.fromEntries(Object.entries(progress.grammarProgress || {}).filter(([id]) => RULE_IDS.includes(id)).map(([id, entry]) => {
     const { size, target } = ruleTarget(id);
     const answers = entry.answers.slice(-size);
@@ -90,7 +100,7 @@ export function upgradeGrammar(progress) {
   // Reviews only exist for passed topics; older progress has none and gets them on the device (app.js).
   const grammarReviews = Object.fromEntries(Object.entries(progress.grammarReviews || {}).filter(([id]) => grammarProgress[id]?.passed));
   // Old lesson logs have no round boundaries, so only new full rounds set a best score.
-  const upgraded = { ...progress, grammarVersion: GRAMMAR_VERSION, grammarProgress, grammarReviews, lessonBest: progress.lessonBest ?? {} };
+  const upgraded = { ...progress, grammarVersion: GRAMMAR_VERSION, grammarProgress, grammarReviews, lessonBest: progress.lessonBest ?? {} } as const;
   // The old weighted percentage has no individual answer history to migrate.
   delete upgraded.ruleMastery;
   return upgraded;

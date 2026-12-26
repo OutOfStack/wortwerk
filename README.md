@@ -9,7 +9,7 @@ Guest progress stays separate when you sign in.
 - **Today** mixes due reviews, new words and grammar. Resume an unfinished round or retry mistakes.
 - **Words** covers 1,583 entries across 28 topics. Build, type and recall words, then revisit them with spaced repetition.
 - **Grammar** offers 2,698 exercises across 25 topics. Each has a **How to choose** guide, examples and English feedback.
-- **Optional practice** includes café recordings, dictation, sentence exercises, six everyday units and four readings about German life. A perfect short lesson earns a completion mark.
+- **Short practice** offers 50 recorded listening questions, 100 sentence exercises and 20 readings. Choose a level and topic or let recent answers guide the difficulty. Six everyday units and dictation are also available.
 - **Progress** highlights words and topics that need attention and shows weekly activity, streaks and XP.
 
 Wortwerk is a practice supplement for beginners. It covers part of the A1–A2 curriculum.
@@ -27,6 +27,11 @@ pnpm dev
 Open [localhost:5173](http://localhost:5173). Development uses a local D1 database in `.wrangler/state`.
 Run `pnpm build` followed by `pnpm start` to preview the build at [127.0.0.1:8787](http://127.0.0.1:8787)
 with the same local D1 database.
+
+Edit scoring, review scheduling, practice selection and progress upgrades in [shared/](shared/).
+The Worker and Node tests import the TypeScript sources directly. Vite uses esbuild to turn
+[the browser entry point](shared/browser.ts) into `public/learning.js` during development and
+production builds. This generated file stays out of Git. The browser caches it for offline use.
 
 ## Tests
 
@@ -66,4 +71,4 @@ See the [Cloudflare guide](docs/cloudflare.md) for Workers Builds, account setup
 | --- | --- |
 | `xpVersion` | v2 converted legacy XP at 10:1. |
 | `vocabularyVersion` | v1 added known words, v2 added scheduled checks, v3 introduced FSRS, the answer log and optional practice scores. |
-| `grammarVersion` | v3 resized assessment windows, v4 added reviews of passed topics, v5 added best scores for short lessons. |
+| `grammarVersion` | v3 resized assessment windows, v4 added reviews of passed topics, v5 added best scores for short lessons, v6 identifies individual practice questions in the answer log. |

@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     ".wrangler/**",
     ".cloudflare/**",
     ".sites-runtime/**",
+    "public/learning.js",
     "next-env.d.ts",
   ]),
   {

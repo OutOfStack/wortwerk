@@ -1,6 +1,6 @@
 # Exercises, missions and learning about Germany
 
-**Order of work: 1A → G1 → G2 → G3 → G4 → 1B → 1C.** The pilot, grammar guides, retry hints and automated bank checks are in place. An independent German-language review remains before publishing the expanded exercise banks. The learning outcomes below still need evaluation.
+**Implemented through 1C**, including the first 1B batch. Independent AI review is complete for personal use. A German speaker should review the exercises before wider publication. The learning outcomes below still need evaluation.
 
 ## Roadmap at a glance
 
@@ -17,7 +17,7 @@
 | [3. Complete a mission](#phase-3-complete-a-mission) | Take a café order and fill a tray | Learners can complete a changed order without opening a hint. |
 | [4. Explore and revisit](#phase-4-explore-and-revisit) | A city collection, postcards and a personal weekly challenge | Learners voluntarily revisit material and improve on unfamiliar questions. |
 
-Run the first 1B batch before 1C. Once selection works, continue 1B in batches towards the larger targets. Illustration and map work can wait until the exercises prove useful.
+Evaluate the first batch and selection together before continuing towards the larger targets. Illustration and map work can wait until the exercises prove useful.
 
 ### Initial estimates
 
@@ -44,7 +44,7 @@ Keep the existing short phone rounds, keyboard controls, XP, ranks and forgiving
 
 ### Phase 1A. Exercise mechanics
 
-Implemented in [the practice UI](../public/app.js) and [the pilot lessons](../public/practice.js). Today has six optional rounds with 27 graded questions. The café round tests meaning, details and replies. The sentence workshop covers four exercise types. Each of the four readings has two comprehension questions, one typed response and an optional speaking prompt. Learners can resume a round and retry misses.
+The [pilot lessons](../public/practice.js) introduced six optional rounds with 27 graded questions. The café round tests meaning, details and replies. The sentence workshop covers four exercise types. Each of the four readings has two comprehension questions, one typed response and an optional speaking prompt. Learners can resume a round and retry misses.
 
 Today shows each short lesson’s best score. A perfect round earns a completion mark. Repeating missed items does not change that score.
 
@@ -60,7 +60,7 @@ Check noun and plural clues against the app’s vocabulary. Prefer a known calen
 
 ### G3. Improve retry hints
 
-**Implemented.** [Retry hints](../public/grammar-theory.js) use the topic, prompt and type of mistake. In the Perfekt, a missing helper prompts a check for a change of place or state. When the helper is already there, the hint focuses on the participle. The 190 typed questions without blanks use task-specific instructions. All five [Sentence workshop rewrites](../public/practice.js) have their own clues about word order, agreement or form.
+**Implemented.** [Retry hints](../public/grammar-theory.js) use the topic, prompt and type of mistake. In the Perfekt, a missing helper prompts a check for a change of place or state. When the helper is already there, the hint focuses on the participle. The 190 typed questions without blanks use task-specific instructions. All 29 sentence rewrites across the [pilot](../public/practice.js) and [expanded bank](../public/practice-sentences.js) have their own clues about word order, agreement or form.
 
 Only the first answer counts for assessment, XP and lesson scores. The correction stays hidden until the second attempt. Leaving during a retry resumes after the graded item. Multiple-choice exercises still give immediate feedback.
 
@@ -70,27 +70,27 @@ Only the first answer counts for assessment, XP and lesson scores. The correctio
 
 The first audit found 137 feminine entries among 163 nouns ending in *-e*. Of 22 feminine nouns in the plural exercises, 17 have plurals ending in *-n*. Both patterns need exceptions. The audit also clarified the intended person in article prompts such as *Erwachsene*, the plural reading of *Möbel* and the comparative requested in *Sprich bitte …!*.
 
-For each release, try a correction and a second miss with the keyboard on desktop and a narrow phone. Check that the input, clue and score remain readable, the theory table scrolls within its card, and Enter continues after grading. The initial browser check covered 320 and 1,280 px. **Open review** — have a German speaker check the ambiguous prompts and exceptions before publishing 1B. Reference checks include [IDS on participles](https://grammis.ids-mannheim.de/kontrastive-grammatik/3823) and [nominalised adjectives](https://deutschegrammatik20.de/das-substantiv-nomen/deklination-nominalisierte-adjektive/).
+For each release, try a correction and a second miss with the keyboard on desktop and a narrow phone. Check that the input, clue and score remain readable, the theory table scrolls within its card, and Enter continues after grading. The initial browser check covered 320 and 1,280 px. **Before wider publication**, have a German speaker check the ambiguous prompts and exceptions. Reference checks include [IDS on participles](https://grammis.ids-mannheim.de/kontrastive-grammatik/3823) and [nominalised adjectives](https://deutschegrammatik20.de/das-substantiv-nomen/deklination-nominalisierte-adjektive/).
 
 ### Phase 1B. Content expansion
 
-Reuse these formats and publish reviewed A1 and A2 content in batches. The proposed counts below are **cumulative**, including the pilot. Count each paragraph as one exercise and each reading as one text, regardless of how many gaps or follow-up questions it contains.
+**First milestone implemented.** The counts are **cumulative**, including the pilot. Count each paragraph as one exercise and each reading as one text, regardless of how many gaps or follow-up questions it contains.
 
-| Content | 1A today | First 1B milestone | Longer-term target |
+| Content | 1A pilot | First 1B milestone | Longer-term target |
 | --- | ---: | ---: | ---: |
 | Listening questions | 6 | 50 | 300 |
 | Sentence exercises in total | 9 | 100 | 850 |
 | Everyday readings | 1 | 10 | 60 |
 | Germany and the German-speaking world | 3 | 10 | 60 |
 
-The suggested first batch adds 44 listening questions, 91 sentence exercises and 16 readings. The even split between reading collections is a starting point. Use the following mix to plan the sentence bank.
+The first batch adds [44 listening questions](../public/practice-listening.js), [91 sentence exercises](../public/practice-sentences.js) and [16 readings](../public/practice-readings.js). The new recordings use the pilot voice. Independent AI reviewers checked all 50 recordings against the scripts, reviewed the 100 sentence exercises and checked the 20 readings and their 60 questions. The resulting edits included stronger distractors for spoken questions, alternative rewrites and clearer reading evidence. The [bank tests](../tests/practice.test.mjs) check IDs, recordings, choices, translations and evidence.
 
-| Sentence exercise | 1A today | Longer-term target |
-| --- | ---: | ---: |
-| Choose a word by meaning | 2 | 300 |
-| Complete a paragraph with several gaps | 1 | 100 |
-| Find and fix a mistake | 1 | 200 |
-| Transform a sentence | 5 | 250 |
+| Sentence exercise | 1A pilot | First 1B milestone | Longer-term target |
+| --- | ---: | ---: | ---: |
+| Choose a word by meaning | 2 | 35 | 300 |
+| Complete a paragraph with several gaps | 1 | 12 | 100 |
+| Find and fix a mistake | 1 | 24 | 200 |
+| Transform a sentence | 5 | 29 | 250 |
 
 **Listening.** Aim for 20 everyday situations with 15 recordings each. Start with the café, shopping, transport and appointments. Vary the speakers’ requests, quantities, prices and times so that a familiar situation still requires careful listening. Generate clips in batches with OpenAI Sound during development. Reuse the saved German voice for continuity, then introduce additional speakers. Listen to each clip alongside its transcript before publishing it locally. Keep replay, slow playback, device voice fallback and the labelled reading alternative.
 
@@ -100,14 +100,14 @@ The suggested first batch adds 44 listening questions, 91 sentence exercises and
 
 ### Phase 1C. Exercise selection
 
-Once the first batch offers enough variety, let learners choose A1, A2 or a topic, then build a short round from the matching bank.
+**Implemented in [Short practice](practice.md#optional-practice).** The [selector](../shared/practice-selection.ts) builds a short round for the chosen activity, level and topic. Evaluate the following goals with learners.
 
 1. Prefer familiar vocabulary. For graded readings, try at least 95% familiar words with 98% as the target. Explain unfamiliar terms and check whether these thresholds suit short texts.
 2. Bring back recent mistakes alongside fresh examples. Randomise the remaining choices without repeating a question in the same round. Keep related gaps and questions with their passage.
 3. Avoid recently completed items. If the pool is small, reuse the oldest eligible items or offer a shorter round. Preserve the chosen items and order on resume.
 4. Introduce harder prompts gradually as first-attempt accuracy improves. Show correct and attempted counts by exercise type. Keep listening separate from reading and first attempts separate from retries.
 
-The pilot log identifies a lesson, so it cannot tell which sentence a learner missed. Before shipping selection, decide how to retain item IDs and exercise types for guests and signed-in accounts. Preserve older history, validate saves and test account isolation, sync, resume and retries. Keep optional practice separate from FSRS and grammar assessment. Compare performance on unseen items after a week before expanding to the full 1B targets.
+The [v6 answer log](progress.md#grammar-and-short-lessons) preserves older history and identifies new questions for guests and signed-in accounts. Optional practice stays separate from FSRS and grammar assessment. Compare performance on unseen items after a week before expanding to the full 1B targets.
 
 ## Phase 1 exercise examples
 
@@ -119,7 +119,7 @@ The optional café round uses six locally hosted clips generated with OpenAI Sou
 | --- | --- | --- |
 | 1–2. Meaning | *Ich möchte einen Tee ohne Zucker.* | Choose “Tea without sugar” over “Tea with sugar” or “Coffee without sugar”. |
 | 3–4. Detail | *Der Kaffee kostet drei Euro. Der Kuchen kostet vier Euro.* | *Was kostet der Kuchen?* Choose €3, €4 or €7. |
-| 5–6. Reply | *Hier oder zum Mitnehmen?* | The learner wants to take the drink away. Choose *Zum Mitnehmen, bitte* over *Für hier, bitte* or *Mit Milch, bitte*. |
+| 5–6. Reply | *Hier oder zum Mitnehmen?* | The learner wants a small coffee with milk to go. Choose *Zum Mitnehmen, bitte* over *Einen kleinen, bitte* or *Mit Milch, bitte*. |
 
 Allow replay and slow playback without penalty. Reveal the transcript, English translation and the decisive phrase after answering. Keep dictation available separately. If sound is unavailable, offer a reading exercise and label it accordingly.
 
@@ -129,7 +129,7 @@ Build towards four levels of listening comprehension. Start with a spoken word a
 
 | Exercise | Example | Design rule |
 | --- | --- | --- |
-| Choose by meaning | *Ich habe Hunger. Ich möchte etwas ___.* Choose *essen, schlafen, lesen* or *fahren*. | Make every option grammatical. The situation should decide the answer. |
+| Choose by meaning | *Ich habe Hunger. Ich möchte etwas ___.* Choose *essen, trinken, lesen* or *schlafen*. | Make every option grammatical. The situation should decide the answer. |
 | Fill several gaps | *Heute ___ ich früh aufgestanden. Dann habe ich Kaffee ___ und bin zur Arbeit ___.* Use *bin, getrunken, gefahren*. | Keep the whole passage visible and explain each gap afterwards. |
 | Find and fix a mistake | *Ich habe gestern nach Berlin gefahren.* Tap *habe* and replace it with *bin*. | Put one deliberate error in each sentence. Explain the correction and show a clean example. |
 | Transform a sentence | *Ich kaufe Brot.* Change to the Perfekt → *Ich habe Brot gekauft.* | Name the exact change. Accept valid alternatives or constrain the task with tiles. |
@@ -234,4 +234,4 @@ Only award milestones supported by saved history. Avoid lives, energy limits, fo
 
 Try a fresh example a week later using the same vocabulary and a different sentence, speaker or context. Compare first attempts with similar material the learner has not practised in that format. Track replay and hint use separately, check whether typed recall holds up and ask which activities learners chose to repeat. With a small group, watch where people hesitate and treat the numbers as preliminary.
 
-Start with observed sessions. The existing extra-practice log records the lesson ID, or `cafe-reading` when the learner switches to text. Retries use `retry`. The separate `lessonBest` record keeps the highest full-round score for each lesson. Individual replay counts and free-form responses are not stored.
+Start with observed sessions. Use the question IDs and first-attempt counts on Progress to check what each learner has practised. Record replay and hint use during observation. The app does not store individual replay counts or free-form responses.

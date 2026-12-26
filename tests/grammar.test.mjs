@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { RULES } from '../public/grammar.js';
 import { WORDS } from '../public/vocabulary.js';
 import { THEORY, GENDER_CUES, genderTip, retryHint } from '../public/grammar-theory.js';
-import { RULE_IDS, ruleTarget, recordGrammarAnswer, grammarStatus, exerciseDeck, GRAMMAR_VERSION } from '../public/grammar-progress.js';
-import { upgradeProgress } from '../public/levels.js';
+import { RULE_IDS, ruleTarget, recordGrammarAnswer, grammarStatus, exerciseDeck, GRAMMAR_VERSION } from '../shared/grammar-progress.ts';
+import { upgradeProgress } from '../shared/levels.ts';
 
 test('every grammar rule has its configured number of distinct exercises with one answer option', () => {
   assert.deepEqual(RULES.map(rule => rule.id), RULE_IDS);
@@ -430,6 +430,7 @@ test('retry hints use the task, even when one topic tests several skills', () =>
   assert.match(clue('nominative', 'Which phrase'), /whole phrase/);
   assert.match(clue('comparative', 'am ___'), /already there/);
   assert.match(clue('comparative', 'comparison word'), /linking word/);
+  assert.match(clue('comparative', 'Sprich bitte'), /volume/);
   assert.match(clue('present', 'lern___'), /just the ending/);
   assert.doesNotMatch(retryHint('unknown', 'Rewrite the sentence.', 'test', 'form'), /gap/);
 });

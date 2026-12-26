@@ -5,9 +5,10 @@ import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { WORDS } from '../public/vocabulary.js';
-import { RULE_IDS, ruleTarget, GRAMMAR_VERSION } from '../public/grammar-progress.js';
+import { RULE_IDS, ruleTarget, GRAMMAR_VERSION } from '../shared/grammar-progress.ts';
 import { VOCABULARY_VERSION } from '../public/vocabulary.js';
-import { cardFromLegacy } from '../public/word-reviews.js';
+import { cardFromLegacy } from '../shared/word-reviews.ts';
+import { landed, noteSend } from '../shared/sync.ts';
 
 const origin = 'https://wortwerk.test';
 const password = 'Blue-Coffee9!';
@@ -230,6 +231,17 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     const logged = { ...upgradedReviews, lessonBest: { neighbours: 3 }, answerLog: [['a1b2c3d4', 29_000_000, 'w', 0, 1, 2], ['a1b2c3d5', 29_000_001, 'g', 'sein', 0, 0],
       ['a1b2c3d6', 29_000_002, 'x', 'cafe', 1, 0], ['a1b2c3d7', 29_000_003, 'x', 'cafe-reading', 0, 0]],
       grammarReviews: {}, practice: { dictation: [5, 8, 1], 'unit:cafe': [9, 11, 1] } };
+    const oldLessons = { ...logged, grammarVersion: 5 };
+    await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify(oldLessons), a.result.user.id).run();
+    const upgradedLessons = (await call('/api/progress', undefined, a.cookie)).result;
+    assert.deepEqual(upgradedLessons.progress, logged);
+    const sent = noteSend(null, 11, oldLessons);
+    assert.equal(landed(sent, upgradedLessons), true, 'the v5 save reached D1 before the upgrade');
+    assert.equal(landed(noteSend(null, 11, { ...oldLessons, xp: oldLessons.xp + 1 }), upgradedLessons), false);
+    assert.equal(landed({ ...sent, revision: 10 }, upgradedLessons), false);
+    assert.equal((await call('/api/progress', { ...save, revision: 12, progress: oldLessons }, a.cookie)).response.status, 409);
+    logged.answerLog.push(['a1b2c3d8', 29_000_004, 'x', 'sentence-100', 1, 0], ['a1b2c3d9', 29_000_005, 'x', 'read:listen-01', 0, 0],
+      ['a1b2c3da', 29_000_006, 'x', 'market-1', 1, 0], ['a1b2c3db', 29_000_007, 'x', 'listen-50', 1, 0]);
     assert.equal((await call('/api/progress', { ...save, revision: 12, progress: logged }, a.cookie)).response.status, 200);
     assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, logged, 'log and practice records survive a reload');
     for (const invalid of [
@@ -242,6 +254,8 @@ test('accounts, password policy, protected progress, rate limits and revocable s
       { answerLog: [['a1b2c3d4', 1, 'g', 'cafe', 1, 0]] },
       { answerLog: [['a1b2c3d4', 1, 'u', 'cafe', 1, 1]] },
       { answerLog: [['a1b2c3d4', 1, 'x', 'unknown', 1, 0]] },
+      { answerLog: [['a1b2c3d4', 1, 'x', 'read:sentence-10', 1, 0]] },
+      { answerLog: [['a1b2c3d4', 1, 'x', 'listen-51', 1, 0]] },
       { grammarProgress: {}, grammarReviews: { sein: [20400, 0, '10'] } },
       { wordCards: { '0': [20400, 0, 5, 20395, 1, 0] } },
       { wordCards: { '0': [20400, 3, 5, 20395, 1, 1] } },

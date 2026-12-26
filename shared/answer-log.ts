@@ -9,11 +9,14 @@
 //  s  grammar self-correction    item: rule ID   detail: 0 (a second try; it never counts)
 //  u  unit exercise              item: unit ID   detail: 0
 //  d  dictation                  item: 0         detail: 0
-//  x  extra practice             item: 'match', 'order', 'retry', short lesson ID or 'cafe-reading'   detail: 0
+//  x  extra practice             item: exercise ID, read:<listening ID>, 'match', 'order', 'retry'
+//                                or legacy short lesson ID / 'cafe-reading'   detail: 0
 // The log starts with this version: no entries exist for answers given before it.
 export const LOG_DAYS = 60;
 export const LOG_LIMIT = 3000;
-export const LOG_KINDS = ['w', 'c', 'g', 'r', 's', 'u', 'd', 'x'];
+export const LOG_KINDS = ['w', 'c', 'g', 'r', 's', 'u', 'd', 'x'] as const;
+export type LogKind = typeof LOG_KINDS[number];
+export type LogEntry = [id: string, minute: number, kind: LogKind, item: number | string, correct: 0 | 1, detail: number];
 export const LOG_ID = /^[0-9a-z]{8}$/;
 
 export function logId(random = Math.random) {
@@ -22,30 +25,30 @@ export function logId(random = Math.random) {
   return id;
 }
 
-export function logEntry(at, kind, item, correct, detail = 0, id = logId()) {
+export function logEntry(at: number, kind: LogKind, item: number | string, correct: boolean, detail = 0, id = logId()): LogEntry {
   return [id, Math.floor(at / 60_000), kind, item, correct ? 1 : 0, detail];
 }
 
-function trim(entries, now) {
+function trim(entries: readonly LogEntry[], now: number) {
   const oldest = Math.floor(now / 60_000) - LOG_DAYS * 1440;
   return entries.filter(entry => entry[1] >= oldest).slice(-LOG_LIMIT);
 }
 
-export function appendLog(log, entry, now = entry[1] * 60_000) {
+export function appendLog(log: readonly LogEntry[] | undefined, entry: LogEntry, now = entry[1] * 60_000) {
   const entries = log || [];
   return trim(entries.some(existing => existing[0] === entry[0]) ? entries : [...entries, entry], now);
 }
 
 // Union by ID in time order, for when two copies of the same account's answers meet.
-export function mergeLogs(a = [], b = [], now = Date.now()) {
+export function mergeLogs(a: readonly LogEntry[] = [], b: readonly LogEntry[] = [], now = Date.now()) {
   const byId = new Map([...a, ...b].map(entry => [entry[0], entry]));
   return trim([...byId.values()].sort((x, y) => x[1] - y[1] || (x[0] < y[0] ? -1 : 1)), now);
 }
 
 // Entries between two times (inclusive start, exclusive end), optionally of some kinds.
-export function entriesBetween(log, from, to, kinds) {
+export function entriesBetween(log: readonly LogEntry[] | undefined, from: number, to: number, kinds?: readonly LogKind[]) {
   const start = Math.floor(from / 60_000), end = Math.floor(to / 60_000);
   return (log || []).filter(entry => entry[1] >= start && entry[1] < end && (!kinds || kinds.includes(entry[2])));
 }
 
-export const tally = entries => ({ correct: entries.filter(entry => entry[4]).length, answered: entries.length });
+export const tally = (entries: readonly LogEntry[]) => ({ correct: entries.filter(entry => entry[4]).length, answered: entries.length });

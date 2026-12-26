@@ -1,8 +1,9 @@
 // Practice ranks are game milestones, independent of the vocabulary catalog
 // and CEFR proficiency. Keep thresholds stable when adding learning content.
-import { upgradeGrammar } from './grammar-progress.js';
-import { VOCABULARY_VERSION } from './vocabulary.js';
-import { upgradeWordReviews } from './word-reviews.js';
+import type { SavedProgress, StoredProgress } from '../lib/progress.ts';
+import { upgradeGrammar } from './grammar-progress.ts';
+import { VOCABULARY_VERSION } from '../public/vocabulary.js';
+import { upgradeWordReviews } from './word-reviews.ts';
 
 // Recognition (choosing an option or building from given letters) earns 1 XP;
 // recalling and typing the answer earns 2. Learning a word and passing a grammar
@@ -15,13 +16,19 @@ export const XP_VERSION = 2;
 // XP. The ladder ends at MAX_LEVEL (474,743 XP); XP keeps counting after that.
 const BASE_XP = 30, GROWTH = 1.4;
 
-export function rescaleLegacyXp(xp, version) {
+export function rescaleLegacyXp(xp: number, version?: number) {
   return version === XP_VERSION ? xp : Math.floor(xp / 10);
 }
 
 // Stored progress is upgraded to the current XP rules exactly once, on read.
-export function upgradeProgress(progress) {
-  return upgradeWordReviews(upgradeGrammar({ ...progress, vocabularyVersion: VOCABULARY_VERSION, knownWordIds: progress.knownWordIds || [], xp: rescaleLegacyXp(progress.xp, progress.xpVersion), xpVersion: XP_VERSION }));
+export function upgradeProgress(progress: StoredProgress): SavedProgress {
+  return upgradeWordReviews(upgradeGrammar({
+    ...progress,
+    vocabularyVersion: VOCABULARY_VERSION,
+    knownWordIds: progress.knownWordIds || [],
+    xp: rescaleLegacyXp(progress.xp, progress.xpVersion),
+    xpVersion: XP_VERSION,
+  } as const));
 }
 
 // Nine materials with three steps each, one per level; German names double as vocabulary.
@@ -38,21 +45,21 @@ for (let step = BASE_XP; thresholds.length < MAX_LEVEL; step = Math.round(step *
   thresholds.push(thresholds[thresholds.length - 1] + step);
 }
 
-export function xpForLevel(level) {
+export function xpForLevel(level: number) {
   return thresholds[Math.min(MAX_LEVEL, Math.max(1, Math.floor(level))) - 1];
 }
 
-export function rankTitle(level) {
+export function rankTitle(level: number) {
   return RANK_TITLES[Math.min(MAX_LEVEL, Math.max(1, level)) - 1];
 }
 
-export function rankMeaning(level) {
+export function rankMeaning(level: number) {
   return RANK_TIERS[Math.ceil(Math.min(MAX_LEVEL, Math.max(1, level)) / 3) - 1][1];
 }
 
 // At the top level there is no next requirement: maxed is true and the next-level
 // fields are null.
-export function levelProgress(totalXp) {
+export function levelProgress(totalXp: number) {
   const xp = Number.isFinite(totalXp) ? Math.max(0, Math.floor(totalXp)) : 0;
   let level = 1;
   while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level++;

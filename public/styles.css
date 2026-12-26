@@ -551,7 +551,14 @@ details.also{margin-top:8px;font-size:14px}details.also summary{cursor:pointer;f
 .lesson-complete{display:block;color:var(--good)}
 @media(max-width:760px){.stats-note{margin-top:-8px}}
 .passage{margin:12px 0 18px;padding:16px 18px;border-radius:14px;background:var(--sage-wash);font:20px/1.5 var(--display);overflow-wrap:anywhere}
-.passage p{margin:0}
+.passage p{margin:0;white-space:pre-line}
+#practicePicker{display:grid;grid-template-columns:1.5fr 1fr 1fr auto;align-items:end;gap:14px}
+#practicePicker label{font-size:14px;font-weight:650;min-width:0}
+#practicePicker select{display:block;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink);font:400 16px/1.45 system-ui;min-height:46px}
+#practiceHint{grid-column:1/-1;color:var(--muted);font-size:14px;margin:0}
+.fixed-lessons summary{cursor:pointer;padding:14px 0;font-weight:650}
+@media(max-width:1060px){#practicePicker{grid-template-columns:1fr 1fr}}
+@media(max-width:550px){#practicePicker{padding:16px;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}#practicePicker label:first-child,#practiceStart{grid-column:1/-1}}
 .passage small{color:var(--muted);font:14px/1.4 Inter,system-ui,sans-serif}
 .passage a{color:inherit}
 .passage mark,.repair button[aria-pressed=true]{background:var(--sun);color:#17261e}

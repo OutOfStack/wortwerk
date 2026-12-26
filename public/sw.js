@@ -9,9 +9,9 @@ const cacheable = url => CACHED_ORIGINS.includes(url.origin) && !(url.origin ===
 
 self.addEventListener('install', event => {
   self.skipWaiting();
-  // Media requests often fetch only a byte range. Keep complete café clips for offline replay.
-  const clips = Array.from({ length: 6 }, (_, i) => `/audio/cafe-${i + 1}.mp3`);
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(clips)).catch(() => {}));
+  // Media requests often fetch only a byte range. Cache each complete clip independently.
+  const clips = Array.from({ length: 50 }, (_, i) => `/audio/${i < 6 ? 'cafe' : 'listen'}-${i + 1}.mp3`);
+  event.waitUntil(caches.open(CACHE).then(cache => Promise.allSettled(clips.map(url => cache.add(url)))));
 });
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
