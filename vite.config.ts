@@ -12,7 +12,7 @@ const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 // skips pre-bundled deps whose path contains it.
 const cacheDir = path.join(process.env.LOCALAPPDATA ?? os.tmpdir(), "wortwerk", "node_modules", ".vite");
 export default defineConfig(async () => {
-  // Import after worker-env sets the paths that Wrangler snapshots on load.
+  // Load the plugin after setting the local Miniflare registry path.
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
@@ -24,6 +24,9 @@ export default defineConfig(async () => {
       vinext(),
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
+        persistState: { path: ".wrangler/state" },
+        // The app already supplies Cloudflare.Env and workers-types for clean installs.
+        types: { generate: false },
         inspectorPort: false,
       }),
     ],

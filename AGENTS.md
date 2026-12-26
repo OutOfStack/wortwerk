@@ -23,7 +23,7 @@ Guidance for coding agents. Commands are in `package.json` scripts, and toolchai
 - [`public/scenes.js`](public/scenes.js): client-only conversation scenes for the round summary. Scene word lists use exact `de` forms from `vocabulary.js`, which `tests/scenes.test.mjs` checks.
 - [`lib/`](lib/): hand-rolled auth in `auth.ts`, `auth-handlers.ts` and `password.ts` (scrypt hashes, sessions stored as hashes, origin checks, D1 rate limits). [`progress.ts`](lib/progress.ts) stores one JSON snapshot per user, validated with zod, and rejects stale revisions and mismatched versions.
 - [`db/schema.ts`](db/schema.ts) and [`drizzle/`](drizzle/): Drizzle schema and ordered migrations.
-- [`scripts/worker-env.mjs`](scripts/worker-env.mjs) sets paths that Wrangler captures when it loads, so `vite.config.ts` imports it first. [`scripts/deploy-cloudflare.mjs`](scripts/deploy-cloudflare.mjs) runs build, migrations and deploy.
+- [`cloudflare.config.ts`](cloudflare.config.ts) reads the Worker settings and binding from `wrangler.jsonc`. [`scripts/worker-env.mjs`](scripts/worker-env.mjs) configures the local Miniflare registry. [`scripts/deploy-cloudflare.mjs`](scripts/deploy-cloudflare.mjs) uses `cf` for D1 migrations and prebuilt deployments.
 - [`tests/`](tests/):
   - `auth.test.mjs` runs `auth-worker.ts` in Miniflare against an in-memory D1 with the real migrations.
   - `progress-client.test.mjs` strips the imports from `app.js` and runs it in `node:vm`; call internals with `app.evaluate(...)`.
@@ -51,6 +51,6 @@ Guidance for coding agents. Commands are in `package.json` scripts, and toolchai
 - Don't commit or push unless the user explicitly asks or approves. Finishing a task is not approval, permission to commit does not cover pushing, and this includes empty commits that trigger deploys.
 - Don't renumber, rename or reuse vocabulary IDs or grammar rule IDs: they are permanent progress keys.
 - Don't rewrite applied migrations; add new ones.
-- Don't declare the `DB` binding anywhere but `wrangler.jsonc`, and don't edit the generated `dist/server/wrangler.json`.
+- Don't declare the `DB` binding anywhere but `wrangler.jsonc`, and don't edit generated files under `.cloudflare/output/`.
 - Don't lower the scrypt cost to fit the free-tier CPU limit.
 - Don't commit credentials, and don't log passwords, cookies or tokens.

@@ -5,13 +5,14 @@
 ## Deploy a separate installation
 
 Follow the [deployment steps](../README.md#deploy-to-your-own-cloudflare-account) using your own
-D1 database. The [deploy script](../scripts/deploy-cloudflare.mjs) checks the database ID, builds,
-applies pending migrations and deploys. Never commit API tokens. The script does not change billing plans.
+D1 database. `pnpm run deploy` builds the app once. The [deploy script](../scripts/deploy-cloudflare.mjs)
+checks that the built Worker and database match the current configuration, runs a deployment dry run,
+applies pending migrations and deploys the same build. Never commit API tokens.
 
 The first migration creates progress storage. The next adds accounts, sessions, rate limits and progress
 revisions. Apply migrations in order and avoid running applied migrations manually.
 
-Open the HTTPS URL printed by Wrangler. Verify registration, sign-in and saved progress after a reload.
+Open the HTTPS URL printed by `cf`. Verify registration, sign-in and saved progress after a reload.
 Check CPU usage for login and registration in production. The local emulator cannot verify those limits.
 
 ## Workers Builds
@@ -20,19 +21,22 @@ When Cloudflare is connected directly to this repository, its build service
 handles deployment authentication. No GitHub Actions secrets are required.
 
 Keep the database ID for your deployment and the binding name `DB`.
-Database bindings are declared only in [wrangler.jsonc](../wrangler.jsonc). The Vite plugin
-merges arrays, so repeating the binding in `vite.config.ts` creates duplicates.
+[cloudflare.config.ts](../cloudflare.config.ts) reads the Worker settings and D1 binding from
+[wrangler.jsonc](../wrangler.jsonc). Keep that file valid JSON. The Cloudflare Vite plugin 2
+builds the Worker and assets into `.cloudflare/output/v1/`.
 
-- Build command: `pnpm build`
-- Deploy command: `pnpm exec wrangler d1 migrations apply DB --remote --config wrangler.jsonc && pnpm exec wrangler deploy`
-- Root directory: the repository root
-- Production branch: `main`
+- Use Node 26 from [`.node-version`](../.node-version). Remove any older `NODE_VERSION` override.
+- Use `pnpm build` as the build command.
+- Use `pnpm run deploy:prebuilt` as the production deploy command.
+- Build from the repository root on the `main` production branch.
 
-Migrations run before the Worker is deployed. The explicit root configuration
-on the migration command makes its `drizzle` directory resolve correctly.
-The deployment command uses the Vite-generated Worker configuration.
-The build token also needs permission to modify D1 if the generated token does
-not already include it.
+Replace any existing Wrangler deploy command in the Cloudflare dashboard. The build token needs
+permission to modify D1. The `cf` CLI applies SQL files from `drizzle` to the configured database ID
+and reuses Wrangler's migration history. Remote migration failure stops deployment.
+
+Run `pnpm run deploy:prebuilt --dry-run` after building to validate the bundle without applying
+migrations or publishing. For local development, `pnpm run db:migrate:local`, `pnpm dev`, and
+`pnpm start` share `.wrangler/state`. Keep that directory to preserve local accounts and progress.
 
 ## Accounts
 
@@ -70,8 +74,7 @@ plan or move authentication to another runtime. See
 
 ## Diagnose signup failures
 
-Workers Logs are enabled in [wrangler.jsonc](../wrangler.jsonc) with 100% invocation sampling.
-The build regenerates `dist/server/wrangler.json`, so edit only the root configuration.
+Workers Logs are enabled in [cloudflare.config.ts](../cloudflare.config.ts) with 100% invocation sampling.
 Changes take effect on deployment and cannot recover earlier logs.
 
 In Cloudflare, open **Workers & Pages → wortwerk → Observability → Logs**, retry

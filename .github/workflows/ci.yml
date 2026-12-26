@@ -26,7 +26,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version-file: '.node-version'
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -42,8 +42,14 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Check local D1 migrations
+        run: pnpm run db:migrate:local
+
       - name: Test
         run: pnpm test
 
       - name: Build
         run: pnpm build
+
+      - name: Check Cloudflare deployment
+        run: pnpm run deploy:prebuilt --dry-run

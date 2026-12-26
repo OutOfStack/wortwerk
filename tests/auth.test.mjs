@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
+import { build } from 'esbuild';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -8,11 +9,6 @@ import { RULE_IDS, ruleTarget, GRAMMAR_VERSION } from '../public/grammar-progres
 import { VOCABULARY_VERSION } from '../public/vocabulary.js';
 import { cardFromLegacy } from '../public/word-reviews.js';
 
-const require = createRequire(import.meta.url);
-// Wrangler already owns these exact runtime/testing dependencies.
-const wranglerRequire = createRequire(require.resolve('wrangler/package.json'));
-const { Miniflare } = wranglerRequire('miniflare');
-const { build } = wranglerRequire('esbuild');
 const origin = 'https://wortwerk.test';
 const password = 'Blue-Coffee9!';
 // Loading fills missing review records and lesson scores.
@@ -21,7 +17,10 @@ const progress = { xp: 1, xpVersion: 2, vocabularyVersion: 3, knownWordIds: [], 
 
 test('accounts, password policy, protected progress, rate limits and revocable sessions in Workers', async () => {
   const output = await build({ entryPoints: ['tests/auth-worker.ts'], bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022' });
-  const mf = new Miniflare({ modules: true, script: output.outputFiles[0].text, compatibilityDate: '2026-05-15', compatibilityFlags: ['nodejs_compat'], d1Databases: ['DB'], cf: false });
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: output.outputFiles[0].text, compatibilityDate: '2026-05-15',
+    compatibilityFlags: ['nodejs_compat'], d1Databases: ['DB'], cf: false,
+  }));
   try {
     const db = await mf.getD1Database('DB');
     for (const path of (await readdir('drizzle')).filter(p => p.endsWith('.sql')).sort()) {

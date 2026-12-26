@@ -16,16 +16,17 @@ Wortwerk is a practice supplement for beginners. It covers part of the A1–A2 c
 
 ## Local development
 
-Use Node.js 22.13 or newer and pnpm 11.25.0. Run these commands from the repository root.
+Use Node.js 26 and pnpm 11.25.0. Run these commands from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm exec wrangler d1 migrations apply DB --local --config wrangler.jsonc --persist-to .wrangler/state
+pnpm run db:migrate:local
 pnpm dev
 ```
 
 Open [localhost:5173](http://localhost:5173). Development uses a local D1 database in `.wrangler/state`.
-To preview the production build locally, run `pnpm build` followed by `pnpm start`.
+Run `pnpm build` followed by `pnpm start` to preview the build at [127.0.0.1:8787](http://127.0.0.1:8787)
+with the same local D1 database.
 
 ## Tests
 
@@ -34,16 +35,20 @@ pnpm test
 pnpm typecheck
 pnpm lint
 pnpm build
+pnpm run deploy:prebuilt --dry-run
 ```
 
 [GitHub Actions](.github/workflows/ci.yml) runs these checks on pushes and pull requests.
+The `tsc` command uses TypeScript 7.1 via `@typescript/native`. ESLint still needs the TypeScript 6
+API, so the `typescript` alias supplies Microsoft's compatibility package.
 The account tests use a local Workers runtime and D1. No Cloudflare credentials are needed.
 
 ## Deploy to your own Cloudflare account
 
-Run `pnpm exec wrangler login`, then `pnpm exec wrangler d1 create wortwerk`.
+Run `pnpm exec cf auth login`, then `pnpm exec cf d1 create --name wortwerk`.
 Replace the existing `database_id` in [wrangler.jsonc](wrangler.jsonc) with your own D1 ID.
-Keep the binding name `DB`. Run `pnpm deploy` to build, apply migrations and deploy the Worker.
+Keep the binding name `DB`. Run `pnpm run deploy` to build, check the bundle, apply remote migrations
+and deploy the Worker.
 
 See the [Cloudflare guide](docs/cloudflare.md) for Workers Builds, account setup and signup troubleshooting.
 
