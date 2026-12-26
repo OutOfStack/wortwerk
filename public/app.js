@@ -1,6 +1,6 @@
-import { WORDS, VOCABULARY_VERSION } from './vocabulary.js';
+import { WORDS, VOCABULARY_VERSION, meaningCue } from './vocabulary.js';
 import { RULES } from './grammar.js';
-import { THEORY, genderTip } from './grammar-theory.js';
+import { THEORY, genderTip, retryHint } from './grammar-theory.js';
 import { GRAMMAR_EN } from './grammar-translations.js';
 import { GRAMMAR_VERSION, grammarStatus, recordGrammarAnswer, exerciseDeck, firstReview, recordReviewAnswer, finishReviewSet, reviewStrength, REVIEW_SET } from './grammar-progress.js';
 import { topicIcon } from './topic-icons.js';
@@ -650,26 +650,27 @@ function distinctOptions(word,show){
 function wordChoices(word){return distinctOptions(word,other=>other.en)}
 function germanChoices(word){return distinctOptions(word,other=>other.de)}
 function wordForm(word,correctCount){
- if(correctCount>=WORD_TARGET)return {label:'Type the German translation',prompt:word.en,hint:promptClue(word),answer:word.de,kind:'type'};
+ const meaning=meaningCue(word);
+ if(correctCount>=WORD_TARGET)return {label:'Type the German translation',prompt:meaning,hint:promptClue(word),answer:word.de,kind:'type'};
  // New words start with two recognition choices; typing waits until the fourth answer.
  const step=correctCount===1?3:correctCount===3?1:correctCount,mode=step%3;
  // The second correct answer recognises German from English; the sixth drills noun gender.
  if(step===3){
   const opts=germanChoices(word);
-  if(opts.length===4)return {label:'Choose the German word',prompt:word.en,answer:word.de,kind:'choice',opts,optsLang:'de'};
+  if(opts.length===4)return {label:'Choose the German word',prompt:meaning,answer:word.de,kind:'choice',opts,optsLang:'de'};
  }
  if(correctCount===5&&word.pos==='noun'){
   const [article,...noun]=word.de.split(' ');
-  return {label:'Choose the article',prompt:`___ ${noun.join(' ')}`,promptLang:'de',hint:word.en,answer:article,kind:'choice',opts:['der','die','das'],optsLang:'de'};
+  return {label:'Choose the article',prompt:`___ ${noun.join(' ')}`,promptLang:'de',hint:meaning,answer:article,kind:'choice',opts:['der','die','das'],optsLang:'de'};
  }
  if(mode===0){
   const opts=wordChoices(word);
   if(opts.length===4)return {label:'Choose the English meaning',prompt:word.de,promptLang:'de',answer:word.en,kind:'choice',opts};
  }
  // Sparse future categories use recall instead of obvious or duplicate options.
- if(mode!==2)return {label:'Type the German translation',prompt:word.en,hint:promptClue(word),answer:word.de,kind:'type'};
+ if(mode!==2)return {label:'Type the German translation',prompt:meaning,hint:promptClue(word),answer:word.de,kind:'type'};
  const clean=word.de.replace(/^(der|die|das) /,'');
- return {label:'Build the German word',prompt:word.en,answer:clean,kind:'letters',opts:shuffle(clean.split(''))};
+ return {label:'Build the German word',prompt:meaning,answer:clean,kind:'letters',opts:shuffle(clean.split(''))};
 }
 function setProgress(){
  if(!session.limit)return [session.index,session.items.length];
@@ -729,9 +730,9 @@ function renderRuleQuestion(mode=grammarInput()){
  else if(session.justPassed||session.index>=session.items.length||(session.limit&&session.answered>=session.limit))return finishGrammar();
  const item=currentGrammarItem(),q=item.q,typed=mode==='type'&&canType(q),review=Boolean(item.review);
  session.current={answer:q[1],prompt:q[0],kind:typed?'type':'choice',q,review,assess:Boolean(item.assess)};
- const input=typed?typedInput('Type the missing part…','ae, oe, ue and ss accepted · a plain a, o or u is a different form'):choiceButtons(shuffle([q[1],...q[2]]),'de');
+ const input=typed?typedInput(q[0].includes('___')?'Type the missing part…':'Type your answer…','ae, oe, ue and ss accepted · a plain a, o or u is a different form'):choiceButtons(shuffle([q[1],...q[2]]),'de');
  const toggle=`<div class="input-toggle" role="group" aria-label="Answer mode"><button class="filter ${mode==='type'?'':'active'}" data-input="choice" aria-pressed="${mode!=='type'}">Choose</button><button class="filter ${mode==='type'?'active':''}" data-input="type" aria-pressed="${mode==='type'}">Type</button>${mode==='type'&&!typed?'<span>This one is multiple choice.</span>':''}</div>`;
- practiceShell(`<div class="prompt-label">${roundLabel()}${review?'Grammar review · ':''}${esc(session.rule.title)}</div><div id="grammarProgress" class="topic-meter" role="status">${topicMeter(session.rule.id,review)}</div>${toggle}${promptBox(q[0],'de')}${q[0].split('___').length===3?'<p class="prompt-hint">Fill both gaps; — leaves a gap empty.</p>':''}${input}`,`<div class="mastery-note" id="ruleNote" hidden><strong>Rule</strong> — ${esc(session.rule.tip)}</div>${ruleTheory(session.rule)}`);
+ practiceShell(`<div class="prompt-label">${roundLabel()}${review?'Grammar review · ':''}${esc(session.rule.title)}</div><div id="grammarProgress" class="topic-meter" role="status">${topicMeter(session.rule.id,review)}</div>${toggle}${promptBox(typed?q[0].replace(/^Choose /,'Type '):q[0],'de')}${q[0].split('___').length===3?'<p class="prompt-hint">Fill both gaps; — leaves a gap empty.</p>':''}${input}`,`<div class="mastery-note" id="ruleNote" hidden><strong>Rule</strong> — ${esc(session.rule.tip)}</div>${ruleTheory(session.rule)}`);
  bindAnswerInputs();
  document.querySelectorAll('[data-input]').forEach(b=>b.onclick=()=>setGrammarInput(b.dataset.input));
 }
@@ -801,7 +802,8 @@ const EQUIVALENTS=[['deshalb','deswegen'],['die Fahrkarte','das Ticket'],['berei
 function equivalents(word){
  const group=EQUIVALENTS.find(group=>group.includes(word.de))||[],mine=meaningsOf(word,word.en);
  const covering=WORDS.filter(other=>other.id!==word.id&&other.pos===word.pos&&mine.every(meaning=>meaningsOf(other,other.en).includes(meaning)));
- return [...group.filter(de=>de!==word.de).map(de=>WORDS.find(other=>other.de===de)).filter(Boolean),...covering].filter((other,i,all)=>all.indexOf(other)===i);
+ const qualifier=w=>meaningCue(w)===w.en?'':w.nounForm;
+ return [...group.filter(de=>de!==word.de).map(de=>WORDS.find(other=>other.de===de)).filter(Boolean),...covering].filter((other,i,all)=>all.indexOf(other)===i&&qualifier(other)===qualifier(word));
 }
 // A typed prompt whose English another kind of word shares names the kind it asks for:
 // “before” wants the conjunction bevor, not the preposition vor.
@@ -853,16 +855,17 @@ function mistakeKind(value,answer){
  const a=normalise(value),b=normalise(answer),aw=a.split(' '),bw=b.split(' ');
  if(aw.length===bw.length&&aw.length>1&&ARTICLE_FORMS.has(aw[0])&&ARTICLE_FORMS.has(bw[0])&&aw[0]!==bw[0]&&germanKey(aw.slice(1).join(' '))===germanKey(bw.slice(1).join(' ')))return 'article';
  if(aw.length===1&&bw.length===1&&ARTICLE_FORMS.has(a)&&ARTICLE_FORMS.has(b))return 'article';
- const plain=text=>germanKey(text).replace(/ae/g,'a').replace(/oe/g,'o').replace(/ue/g,'u');
+ // In teuer and bauen the e follows a diphthong. Preserve that distinction before expanding ü.
+ const plain=text=>germanKey(text.replace(/ü/g,'u')).replace(/ae/g,'a').replace(/oe/g,'o').replace(/[ae]ue|ue/g,part=>part==='ue'?'u':part);
  if(plain(a)===plain(b))return 'umlaut';
  const x=germanKey(a),y=germanKey(b);let i=0;while(i<x.length&&x[i]===y[i])i++;
  if(i>=3&&x.length-i<=3&&y.length-i<=3)return 'ending';
  return 'form';
 }
-// The hint before a second try names the kind of slip, never the form.
+// Use the original prompt, even when Type mode changes its on-screen instruction.
 function hintFor(value){
- if(session.rule?.id==='sein')return 'Find the subject. Who is the sentence about, and is it one person or more?';
- return {article:'Check the gender and case of the noun.',umlaut:'Check the vowels. You can type ä, ö, ü as ae, oe, ue.',ending:'Check the ending.',form:'Read the whole sentence again. Which form fits the gap?'}[mistakeKind(value,session.current.answer)];
+ const {prompt,answer}=session.current;
+ return retryHint(session.rule.id,prompt,answer,mistakeKind(value,answer));
 }
 // After a wrong answer, once the answer is shown: what the mistake was, using the cues the app has.
 function mistakeNote(value){
@@ -872,7 +875,8 @@ function mistakeNote(value){
  if(kind==='words'||current.vocab){
   const word=current.word,article=normalise(typed).match(/^(der|die|das) /)?.[1],own=word?.de.match(/^(der|die|das) /)?.[1];
   const other=WORDS.find(entry=>entry!==word&&(normalise(entry.de)===normalise(typed)||normaliseWord(entry.de)===normaliseWord(typed)||normalise(entry.en)===normalise(typed)));
-  if(current.label==='Choose the article'||(article&&own&&article!==own&&normaliseWord(typed)===normaliseWord(word.de)))note=`The noun is right, but <span lang="de">${esc(word.de.split(' ').slice(1).join(' '))}</span> doesn’t take <span lang="de">${esc(article||typed)}</span>.`;
+  if(current.label==='Choose the article')return ''; // The article and its clue are already in wordFeedback.
+  if(article&&own&&article!==own&&normaliseWord(typed)===normaliseWord(word.de))note=`For this meaning, use <span lang="de">${esc(own)}</span> with <span lang="de">${esc(word.de.slice(4))}</span>.`;
   else if(other&&current.kind==='choice')note=`You chose <span lang="${current.optsLang==='de'?'de':'en'}">${esc(typed)}</span>: ${current.optsLang==='de'?`that means “${esc(other.en)}”`:`that’s ${germanWord(other.de)}`}.`;
   else if(other)note=normalise(other.en)===normalise(typed)&&normaliseWord(other.de)!==normaliseWord(typed)?`That’s the English. In German, “${esc(typed)}” is ${germanWord(other.de)}.`:`${germanWord(other.de)} means “${esc(other.en)}”: a different word.`;
   else if(current.kind==='type'&&mistakeKind(typed,word.de)==='ending')note='Only the ending is different.';
@@ -977,18 +981,6 @@ function answer(value,button){
  if(current.error&&!current.selected)return;
  if(current.kind!=='choice'&&!String(value).trim()){$('#typed')?.focus?.();return}
  const grade=gradeAnswer(value),slip=!grade.ok&&Boolean(grade.slip),ok=grade.ok||slip,second=current.firstTry!==undefined;
- // A wrong typed grammar answer gets one more try with a hint that doesn't give the form away.
- // The first try is the one that counts: it is recorded as a miss now, and a second try earns nothing.
- if(kind==='grammar'&&current.kind==='type'&&!ok&&!second){
-  current.firstTry=value;
-  countAnswer(false,0);recordGrammar(false);noteMissedGrammar();
-  save();persistSession(session.index+1);
-  const feedback=$('#feedback');feedback.className='feedback hint';
-  feedback.innerHTML=`<div><strong>Not quite — try once more</strong><br>${esc(hintFor(value))}<br><span class="word-progress">This first try counts as a miss. A right second try shows you’ve fixed it.</span></div>`;
-  $('#grammarProgress').innerHTML=topicMeter(session.rule.id,current.review);
-  const input=$('#typed');if(input){input.select?.();input.focus?.()}
-  return;
- }
  session.locked=true;
  if(!second)countAnswer(ok,current.kind==='type'&&!slip?XP_REWARDS.typed:XP_REWARDS.choice);
  if(kind==='words'){
@@ -1016,6 +1008,8 @@ function answer(value,button){
    session.missed.push(`<span lang="de">${esc(sentence)}</span> ${speakButton(sentence)}${translationLine(GRAMMAR_EN[sentence])}`);
    session.missedItems.push(session.items[session.index]);
   }
+ }else if(kind==='extra'&&second){
+  logAnswer('x','retry',ok);
  }else if(kind==='extra'){
   stopPlayback();
   if(!session.retry&&session.index===session.items.length-1){
@@ -1045,6 +1039,17 @@ function answer(value,button){
   else{recordGrammar(ok);if(!ok)noteMissedGrammar()}
   $('#grammarProgress').innerHTML=topicMeter(session.rule.id,current.review);
  }
+ // Record and save the first miss before offering a correction. Exit resumes after this item.
+ save();persistSession(session.index+1);
+ if(!ok&&!second&&current.kind==='type'&&(kind==='grammar'||current.retryHint)){
+  current.firstTry=value;session.locked=false;
+  const feedback=$('#feedback');feedback.className='feedback hint';
+  feedback.innerHTML=`<div><strong>Not quite — try once more</strong><br>${esc(current.retryHint||hintFor(value))}<br><span class="word-progress">Only your first try counts.</span></div>`;
+  document.querySelectorAll('[data-input]').forEach(button=>button.disabled=true);
+  const input=$('#typed');if(input){input.select?.();input.focus?.()}
+  feedback.scrollIntoView?.({block:'nearest'});
+  return;
+ }
  if(button){
   button.classList.add(ok?'correct':'wrong');
   document.querySelectorAll('.choice').forEach(b=>{if(matchesAnswer(b.dataset.answer))b.classList.add('correct');b.disabled=true});
@@ -1054,7 +1059,7 @@ function answer(value,button){
  const heading=second?(ok?'Corrected':'Not quite'):slip?'Almost — mind the spelling':ok?'Richtig!':'Not quite';
  feedback.innerHTML=`<div><strong>${heading}</strong><br>${second&&ok?'Right on the second try. Only the first try counts toward the score. ':''}${slip?`You typed <span lang="de">${esc(value.trim())}</span>. `:''}${answerFeedback(ok,value,grade)}${ok||current.why?'':mistakeNote(value)}</div><button class="primary" id="next" title="Enter">Continue</button>`;
  const ruleNote=$('#ruleNote');if(ruleNote)ruleNote.hidden=false;
- save();persistSession(session.index+1);autoSpeak(spokenAnswer());
+ autoSpeak(spokenAnswer());
  $('#next').onclick=()=>{session.index++;session.locked=false;renderCurrent()};
  $('#next').focus?.({preventScroll:true});feedback.scrollIntoView?.({block:'nearest',behavior:'smooth'});
 }
@@ -1169,7 +1174,7 @@ function renderUnitQuestion(){
  if(session.index>=session.items.length)return finishSession();
  const item=session.items[session.index],label=`<div class="prompt-label">${roundLabel()}${esc(session.unit.title)} · ${UNIT_STEPS[item.step]}</div>`,typedHint='Capitals and punctuation don’t matter · ae, oe, ue and ss accepted';
  let body=label;
- if(item.step==='word'){session.current={kind:'type',answer:item.word.de,word:item.word,vocab:true,strict:true};body+=promptBox(item.word.en)+(promptClue(item.word)?`<p class="prompt-hint">${esc(promptClue(item.word))}</p>`:'')+typedInput('Type in German…','Article optional, but a typed one must be right · ae, oe, ue and ss accepted')}
+ if(item.step==='word'){session.current={kind:'type',answer:item.word.de,word:item.word,vocab:true,strict:true};body+=promptBox(meaningCue(item.word))+(promptClue(item.word)?`<p class="prompt-hint">${esc(promptClue(item.word))}</p>`:'')+typedInput('Type in German…','Article optional, but a typed one must be right · ae, oe, ue and ss accepted')}
  if(item.step==='cloze'){session.current={kind:'choice',answer:item.answer,prompt:item.de,why:item.why};body+=promptBox(item.de,'de')+choiceButtons(shuffle([item.answer,...item.options]),'de')}
  if(item.step==='build'){session.current={kind:'type',answer:item.accept[0],sentences:item.accept};body+='<p class="prompt-hint">Write this in German:</p>'+promptBox(item.en)+typedInput('Type the German sentence…',typedHint)}
  if(item.step==='talk'){session.current={kind:'type',answer:item.accept[0],sentences:item.accept};body+=`<div class="dialogue" id="prompt"><p class="npc" lang="de"><span class="npc-label" lang="en">They say</span>${esc(item.npc)} ${speakButton(item.npc)}</p><p class="translation" lang="en">${esc(item.npcEn)}</p><p class="task"><strong>Your turn:</strong> ${esc(item.task)}</p></div>`+typedInput('Reply in German…',typedHint)}

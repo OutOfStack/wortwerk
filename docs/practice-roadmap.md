@@ -1,6 +1,6 @@
 # Exercises, missions and learning about Germany
 
-**Order of work: 1A → G1 → G2 → G3 → G4 → 1B → 1C.** The pilot and the first pass through the grammar cards are in place. Improve retry hints and check them against the existing exercises before adding more content. The learning outcomes below still need evaluation.
+**Order of work: 1A → G1 → G2 → G3 → G4 → 1B → 1C.** The pilot, grammar guides, retry hints and automated bank checks are in place. An independent German-language review remains before publishing the expanded exercise banks. The learning outcomes below still need evaluation.
 
 ## Roadmap at a glance
 
@@ -60,15 +60,17 @@ Check noun and plural clues against the app’s vocabulary. Prefer a known calen
 
 ### G3. Improve retry hints
 
-**Next.** After a wrong first try, use the topic and prompt to point to one clue. For a wrong auxiliary, ask whether the verb describes a change of state. For a whole-sentence rewrite, point to the changed subject or verb position. Reserve gap hints for prompts that actually contain a gap. Keep a general fallback when the learner’s mistake is ambiguous.
+**Implemented.** [Retry hints](../public/grammar-theory.js) use the topic, prompt and type of mistake. In the Perfekt, a missing helper prompts a check for a change of place or state. When the helper is already there, the hint focuses on the participle. The 190 typed questions without blanks use task-specific instructions. All five [Sentence workshop rewrites](../public/practice.js) have their own clues about word order, agreement or form.
 
-Keep the answer and full correction hidden during the retry. Only the first try affects the assessment and XP. Test representative wrong answers, including a correct second try, a second miss and leaving during a retry.
+Only the first answer counts for assessment, XP and lesson scores. The correction stays hidden until the second attempt. Leaving during a retry resumes after the graded item. Multiple-choice exercises still give immediate feedback.
 
 ### G4. Check the full bank
 
-**After G3, before 1B.** Run checks over first and later rounds for every topic. Flag missing decision guides, inconsistent table rows, hints that reveal a solution and gap instructions on whole-sentence tasks. Recount vocabulary matches for spelling clues. Review ambiguous cases and exceptions with a German speaker.
+**Automated and browser checks implemented.** Run `pnpm test` after changing questions or hints. [Grammar tests](../tests/grammar.test.mjs) check the 25 theory cards, tables, translated examples, exercises and spelling clues. [Client tests](../tests/progress-client.test.mjs) cover translations for all 2,698 exercises. They try every distractor on the 2,408 typeable questions, checking for a repeated solution or an instruction about a nonexistent gap. They also cover corrections, second misses and exiting during a retry.
 
-Check the cards and retry flow on a narrow phone and desktop, including keyboard navigation. Verify that retries leave scores, XP and the saved exercise position intact. Fix misleading guidance before reusing it in 1B. The existing bank gives us enough examples to test these decisions now.
+The first audit found 137 feminine entries among 163 nouns ending in *-e*. Of 22 feminine nouns in the plural exercises, 17 have plurals ending in *-n*. Both patterns need exceptions. The audit also clarified the intended person in article prompts such as *Erwachsene*, the plural reading of *Möbel* and the comparative requested in *Sprich bitte …!*.
+
+For each release, try a correction and a second miss with the keyboard on desktop and a narrow phone. Check that the input, clue and score remain readable, the theory table scrolls within its card, and Enter continues after grading. The initial browser check covered 320 and 1,280 px. **Open review** — have a German speaker check the ambiguous prompts and exceptions before publishing 1B. Reference checks include [IDS on participles](https://grammis.ids-mannheim.de/kontrastive-grammatik/3823) and [nominalised adjectives](https://deutschegrammatik20.de/das-substantiv-nomen/deklination-nominalisierte-adjektive/).
 
 ### Phase 1B. Content expansion
 

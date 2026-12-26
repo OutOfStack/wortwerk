@@ -2,32 +2,97 @@ import { EXTRA_THEORY } from './grammar-topics.js';
 import { MORE_THEORY } from './grammar-more.js';
 import { WORDS } from './vocabulary.js';
 
-// [pattern, article, clue, examples]. Prefer a calendar name over a guessed split like Mon·tag.
+// [pattern, article, clue, examples, optional required noun form].
 const CALENDAR=/^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Frühling|Sommer|Herbst|Winter)$/;
 export const GENDER_CUES=[
  [CALENDAR,'der','Weekdays, months and seasons','der Montag, der Mai, der Winter'],
  [/(ung|heit|keit|schaft|[st]ion|tät|ik|ei|ie)$/,'die','Usually ‑ung, ‑heit, ‑keit, ‑schaft, ‑tion, ‑sion, ‑tät, ‑ik, ‑ei, ‑ie','die Zeitung, die Freiheit, die Information, die Bäckerei (but das Knie)'],
- [/(chen|lein)$/,'das','Diminutives (small things): ‑chen, ‑lein','das Mädchen, das Brötchen'],
+ [/(chen|lein)$/,'das','Diminutives (small things): ‑chen, ‑lein','das Mädchen, das Brötchen','diminutive'],
  [/(ment|nis|zeug|[^a]um)$/,'das','Often ‑ment, ‑nis, ‑zeug, ‑um','das Dokument, das Ergebnis, das Museum (but der Moment, die Kenntnis, der Raum)'],
  [/(ling|ismus|ist|or|ig)$/,'der','Often ‑ling, ‑ismus, ‑ist, ‑or, ‑ig','der Frühling, der Tourist, der Motor, der Honig (but das Labor)'],
- [/in$/,'die','Women and female roles: ‑in','die Lehrerin, die Ärztin'],
+ [/in$/,'die','Women and female roles: ‑in','die Lehrerin, die Ärztin','femaleRole'],
  [/e$/,'die','Most nouns ending in ‑e','die Lampe, die Straße (but der Name, das Auge)'],
 ];
-const NOUNS=WORDS.filter(w=>/^(der|die|das) \S+$/.test(w.de)).map(w=>w.de.split(' '));
-// Spelling matches that are not compounds of the matched noun.
-const NOT_COMPOUNDS=new Set(['Beispiel']);
-// The clue that explains why a noun has this article; '' when none applies. A clue that
-// predicts the wrong gender stays silent, except the famous -e rule, whose exceptions are worth naming.
+// Use only reviewed heads. Adding Spiel must never turn Beispiel into Bei·spiel.
+const NOUNS=new Map(WORDS.filter(w=>w.pos==='noun').map(w=>[w.de,w]));
+// The clue that explains why a noun has this article, or '' when none applies.
 export function genderTip(noun,article){
  article=article.toLowerCase();
- const cue=GENDER_CUES.find(([pattern])=>pattern.test(noun));
- if(cue?.[0]===CALENDAR&&article==='der')return `${cue[2]} → der.`;
- // Compound: the longest known noun the word ends with, leaving at least three letters before it.
- const head=NOT_COMPOUNDS.has(noun)?null:NOUNS.filter(([,n])=>n.length>=3&&noun.length-n.length>=3&&noun.toLowerCase().endsWith(n.toLowerCase())).sort((a,b)=>b[1].length-a[1].length)[0];
- if(head?.[0]===article)return `${noun.slice(0,-head[1].length)}·${head[1].toLowerCase()}: a compound noun takes the gender of its last part, ${head[0]} ${head[1]}.`;
+ const {nounForm,head,genderException}=NOUNS.get(`${article} ${noun}`)||{};
+ if(nounForm==='plural')return 'Nominative plural for all genders → die.';
+ if(nounForm==='male'||nounForm==='female')return `The cue specifies a ${nounForm} person → ${article}.`;
+ if(head&&NOUNS.has(`${article} ${head}`))return `${noun.slice(0,-head.length)}·${head.toLowerCase()}: a compound noun takes the gender of its last part, ${article} ${head}.`;
+ if(genderException)return `Exception: the usual spelling clue would be misleading here. Learn this noun with its article → ${article}.`;
+ const cue=GENDER_CUES.find(([pattern,,,,form])=>(!form||form===nounForm)&&pattern.test(noun));
  if(cue?.[1]===article)return `${cue[2]} → ${article}.`;
  if(cue&&/e$/.test(noun))return `Exception: most nouns ending in ‑e are die, but this one is ${article}.`;
  return '';
+}
+
+// Before a second try, point to a decision without quoting the solution or the learner's input.
+export function retryHint(id,prompt,answer,slip){
+ if(slip==='umlaut')return 'Check the vowel. Do you need the umlaut, or did you add it by mistake?';
+ switch(id){
+  case 'sein':return 'Find the subject. Are you speaking about someone, addressing them, or including yourself?';
+  case 'present':
+   if(/\p{L}___/u.test(prompt))return 'The stem is already there. Match just the ending to the subject and check the last sound of the stem.';
+   return 'Find the subject, even if it comes after the verb. Which ending goes with it?';
+  case 'articles':{
+   const noun=prompt.split(' ')[1];
+   const {nounForm,head,genderException}=NOUNS.get(`${answer.toLowerCase()} ${noun}`)||{};
+   if(CALENDAR.test(noun))return 'Recall the article shared by weekdays, months and seasons.';
+   if(nounForm==='male'||nounForm==='female')return 'Check who the English cue refers to. The final letter alone can be misleading here.';
+   if(nounForm==='plural')return 'This noun is plural here. Which article works for every gender in the plural?';
+   if(genderException)return 'This is an exception. Recall the article you learned with the noun instead of relying on its ending.';
+   if(head)return 'Find the last noun in this compound. Its gender decides the article.';
+   if(noun.endsWith('e')&&answer.toLowerCase()!=='die')return 'This noun is an exception to the usual pattern for nouns ending in -e.';
+   return 'Say the noun with its article from memory. Check whether the ending gives you a gender clue.';
+  }
+  case 'accusative':return 'Find the direct object. Only masculine singular articles change from the subject form here.';
+  case 'dative':return 'Find the word that calls for the dative. Check the noun’s gender and whether the cue asks for “the” or “a”.';
+  case 'indefinite':return 'Check the noun’s gender first. For a direct object, only the masculine article changes from its subject form.';
+  case 'nominative':return prompt.includes('___')?'Check the gender of the noun. A noun identifying the subject after “to be” keeps the subject case.':'Find the phrase that agrees with the verb. It may come after the verb. Type the whole phrase.';
+  case 'personal':return 'Are you speaking to someone or about them? Check the number and the verb ending.';
+  case 'possessive':return /___[.?!]/.test(prompt)?'The noun is missing. Which ending shows the gender of the thing owned?':'Choose the stem for the owner, then match the ending to the thing owned.';
+  case 'demonstrative':return 'Imagine the definite article before the noun. Use its case and gender to choose the ending for “this” or “which”.';
+  case 'modal':return 'Use the English cue to choose the meaning, then match the modal verb to the subject.';
+  case 'perfect':
+   if(prompt.endsWith('(Perfekt)')){
+    if(prompt.includes('geblieben'))return 'The verb meaning “stay” is an exception. Recall its usual helper and match it to the subject.';
+    return 'Does the verb describe a change of place or state? Choose the helper, then match it to the subject.';
+   }
+   // Falls through when the helper is already present.
+  case 'participle':
+   if(prompt.includes('verlieren'))return 'The prefix is inseparable. This strong verb also changes its stem vowel.';
+   if(/ieren[”,]/.test(prompt))return 'Check what happens to the usual participle prefix when the verb ends in -ieren.';
+   if(slip==='ending')return 'Check the participle ending. Is this a regular verb or a strong one?';
+   return 'Look for a prefix on the original verb. Does the participle need ge-, and where would it go?';
+  case 'plural':
+   if(/(?:der|das) \p{L}+(?:er|el|en)[”)]/u.test(prompt)&&!prompt.includes('Hotel'))return 'This type of noun often keeps its ending. Check whether the vowel changes.';
+   return 'Recall the noun with its plural. Check both the ending and the vowel.';
+  case 'comparative':
+   if(prompt.includes('comparison word'))return 'Are the two things equal, or does one have more of a quality? Choose the linking word.';
+   if(prompt.includes('; equal'))return 'An equality comparison uses the basic adjective. Check whether you added an ending.';
+   if(prompt.includes('superlative'))return prompt.includes('am ___')?'The word before the adjective is already there. Type only the highest degree of the adjective.':'Use the two-word form for the highest degree. Check the ending and the vowel.';
+   if(prompt.includes('teuer'))return 'Check whether the final e of the stem drops out before the comparative ending.';
+   return 'Compare two things. Check the comparative ending and whether the vowel changes.';
+  case 'prepositions':return 'Use the English cue to identify the relationship. Check whether the case of the following words fits your choice.';
+  case 'local':return prompt.includes('(Wo')?'Is this a location or a new destination? Choose the case, then check the gender.':'The article is already there. Picture the position described by the English cue and supply the preposition.';
+  case 'wquestions':return 'Read the reply first. What information does it give? For a person, check their role in the sentence.';
+  case 'localadverbs':return 'Is this a position or a direction? For movement, picture where the speaker is standing.';
+  case 'separable':return prompt.includes('dass')?'In this clause the prefix stays attached. Match the verb ending to the subject.':'The modal already carries the subject ending. Which form of the whole verb goes last?';
+  case 'reflexive':return 'Match the pronoun to the subject. Is there a separate direct object, such as a body part?';
+  case 'countable':return /\b(?:zwei|eine?) ___/i.test(prompt)?'The quantity is given. Which unit fits the cue, and do you need one or several?':'Are you counting separate items or describing an amount of something?';
+  case 'imperativ':
+   if(prompt.includes('; sein)'))return 'The command for “to be” is irregular. Check who is being addressed.';
+   if(prompt.includes('(ihr;'))return 'Use the present form for a group of friends. Leave out the pronoun.';
+   if(prompt.includes('(Sie;'))return 'The formal pronoun is already there. Which verb form goes before it?';
+   if(prompt.includes('short form'))return 'Start with the familiar singular present form. Drop the personal ending and check whether an umlaut should stay.';
+   return 'Check the stem vowel for a change from e to i or ie. Otherwise consider whether the command needs a final vowel.';
+  case 'wordorder':return 'Find the verb that changes with the subject. Is this a statement or a question?';
+  case 'because':return 'Find the verb that changes with the subject. Where does it go in a subordinate clause?';
+  default:return prompt.includes('___')?'Read both sides of the gap. Which form fits here?':'Check what the task asks you to change and which words should stay the same.';
+ }
 }
 
 const BASE_THEORY={
@@ -82,7 +147,7 @@ const BASE_THEORY={
  perfect:{
   explanation:'To talk about the past in conversation, combine a present form of haben or sein with a past participle such as gelernt or gegangen.',
   choose:'Start with haben. For a change of place or state without a direct object, check whether the verb takes sein. Match the helper to the subject, then put the participle last in a statement.',
-  headers:['Verb pattern','Infinitive','Past participle'],rows:[['Regular: ge- + stem + -t','lernen','gelernt'],['Often irregular: ge- … -en','trinken','getrunken'],['Separable prefix: ge in the middle','einkaufen','eingekauft'],['Inseparable prefix: no ge','besuchen','besucht'],['Verbs in -ieren: no ge','studieren','studiert']],
+  headers:['Verb pattern','Infinitive','Past participle'],rows:[['Regular: ge- + stem + -t','lernen','gelernt'],['Often irregular: ge- … -en','trinken','getrunken'],['Separable prefix: ge goes after it if needed','einkaufen','eingekauft'],['Inseparable prefix: no ge','besuchen','besucht'],['Suffix -ieren: no ge','studieren','studiert']],
   tips:['Journeys often use sein, as in gehen, kommen, fahren, fliegen and reisen. Changes of state include aufstehen, aufwachen and einschlafen.', 'Learn these with sein too. Ich bin geblieben, ich bin gewesen and Was ist passiert? (What happened?)', 'A direct object usually points to haben. Compare Ich habe das Auto gefahren with Ich bin nach Berlin gefahren.'],
   examples:[['Ich habe gut geschlafen.', 'I slept well.'], ['Ich bin sofort eingeschlafen.', 'I fell asleep straight away.'], ['Wir sind nach Berlin gefahren.', 'We travelled to Berlin.'], ['Wir sind zu Hause geblieben.', 'We stayed at home.'], ['Er hat Deutsch gelernt.', 'He studied German.']],
   note:'Movement alone is a poor guide. Learn each verb with its helper. The helper changes with the subject, but the participle stays the same.'

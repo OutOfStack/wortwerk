@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { WORDS, VOCABULARY_VERSION } from '../public/vocabulary.js';
+import { WORDS, VOCABULARY_VERSION, meaningCue } from '../public/vocabulary.js';
 import * as levels from '../public/levels.js';
 import * as grammar from '../public/grammar-progress.js';
 import { RULES } from '../public/grammar.js';
-import { THEORY, genderTip } from '../public/grammar-theory.js';
+import { articleQuestion } from '../public/grammar-extra.js';
+import { THEORY, genderTip, retryHint } from '../public/grammar-theory.js';
 import { GRAMMAR_EN } from '../public/grammar-translations.js';
 import { topicIcon } from '../public/topic-icons.js';
 import { pickScene, scenePrompt, SCENES } from '../public/scenes.js';
@@ -27,14 +28,45 @@ test('expanded vocabulary retains legacy progress identities and has valid uniqu
   for (const { id, de } of legacy) assert.equal(WORDS.find(word => word.id === id)?.de, de);
   assert.equal(new Set(WORDS.map(word => word.id)).size, WORDS.length);
   assert.equal(new Set(WORDS.map(word => word.de)).size, WORDS.length);
-  assert.equal(WORDS.length, 1583);
+  assert.ok(WORDS.length >= 1583, 'keep the original catalogue when appending words');
   assert.ok(WORDS.slice(1000).every((word, i) => word.id === 1000 + i), 'new words append new IDs');
   for (const word of WORDS) {
     assert.ok(Number.isInteger(word.id) && word.id >= 0);
     assert.ok(['A1', 'A2'].includes(word.level));
     assert.ok(['noun', 'verb', 'adjective', 'adverb', 'conjunction', 'preposition', 'pronoun', 'numeral'].includes(word.pos));
-    assert.ok(word.de && word.en && word.topic);
-    if (word.pos === 'noun') assert.match(word.de, /^(der|die|das) /);
+    for (const text of [word.de, word.en, word.topic]) assert.ok(text.trim() && text === text.normalize('NFC').trim(), word.de);
+    if (word.pos === 'noun') assert.match(word.de, /^(der|die|das) \p{Lu}\S*$/u, word.de);
+    else assert.ok(!word.nounForm && !word.head && !/^(der|die|das) /.test(word.de), word.de);
+  }
+});
+
+test('all nouns get consistent article questions and retry hints, including nouns outside the grammar deck', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  const wordForm = app.evaluate('wordForm');
+  for (const word of WORDS.filter(word => word.pos === 'noun')) {
+    const [article, noun] = word.de.split(' ');
+    const card = wordForm(word, 5);
+    const [prompt, answer, distractors] = articleQuestion(word);
+    assert.equal(card.prompt, `___ ${noun}`, word.de);
+    assert.equal(card.answer, article, word.de);
+    assert.equal(answer.toLowerCase(), article, prompt);
+    assert.equal(new Set([answer, ...distractors].map(germanKey)).size, 4, prompt);
+    assert.equal(prompt, `${card.prompt} (the ${card.hint})`, word.de);
+    const hint = retryHint('articles', prompt, answer, 'article');
+    assert.doesNotMatch(hint, /\b(der|die|das|den)\b/i, prompt);
+    if (word.nounForm === 'plural') {
+      assert.match(card.hint, /plural/, word.de);
+      assert.match(hint, /plural/, word.de);
+    }
+    if (['male', 'female'].includes(word.nounForm)) {
+      assert.ok(card.hint.startsWith(word.nounForm + ' '), word.de);
+      assert.match(hint, /who/, word.de);
+    }
+    if (word.head) assert.match(hint, /last noun/, word.de);
+    if (card.hint !== word.en) {
+      for (const step of [1, 2, 3, 4, 6]) assert.equal(wordForm(word, step).prompt, card.hint, word.de);
+    }
   }
 });
 
@@ -227,7 +259,7 @@ function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {},
   const storage = options.storage ?? new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)], ...Object.entries(stored)]);
   const context = vm.createContext({
     structuredClone, TextEncoder, setTimeout, clearTimeout, fetch, crypto: 'crypto' in options ? options.crypto : { randomUUID }, confirm: options.confirm,
-    ...levels, ...grammar, RULES, THEORY, genderTip, GRAMMAR_EN, topicIcon, pickScene, scenePrompt, SCENES, VOCABULARY_VERSION,
+    ...levels, ...grammar, RULES, THEORY, genderTip, retryHint, meaningCue, GRAMMAR_EN, topicIcon, pickScene, scenePrompt, SCENES, VOCABULARY_VERSION,
     ...wordReviews, ...answerLog, UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence, LESSONS,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
     localStorage: { get length() { return storage.size; }, key: i => [...storage.keys()][i], getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
@@ -1832,6 +1864,79 @@ test('exiting during a grammar hint preserves the ten-question limit', async () 
   assert.equal(app.evaluate('state.answered'), 10);
 });
 
+test('sentence rewrites give a clue and grade only the first try, including the final item', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  app.evaluate("startExtra('sentences')");
+  const items = LESSONS.sentences.items;
+  for (const [i, item] of items.entries()) {
+    if (item.options || item.gaps || item.error) {
+      if (item.error) app.evaluate("session.current.selected='habe'");
+      app.evaluate('answer(session.current.answer)');
+    } else {
+      app.evaluate("answer('xyz')");
+      const feedback = app.elements.get('#feedback');
+      assert.equal(feedback.className, 'feedback hint');
+      assert.ok(feedback.innerHTML.includes(item.retryHint));
+      assert.ok(!feedback.innerHTML.includes(item.answer));
+      assert.doesNotMatch(feedback.innerHTML, /gap|blank|translation|id="next"/);
+      const xp = app.evaluate('state.xp');
+      app.evaluate(i === items.length - 1 ? "answer('xyz')" : 'answer(session.current.answer)');
+      assert.equal(app.evaluate('state.xp'), xp);
+      assert.equal(app.evaluate('state.answered'), i + 1);
+      assert.equal(app.evaluate('session.roundCorrect'), 4);
+      assert.ok(feedback.innerHTML.includes(item.answer));
+    }
+    app.elements.get('#next').onclick();
+  }
+  assert.equal(app.evaluate('state.lessonBest.sentences'), 4);
+  assert.equal(app.evaluate('session.missedItems.length'), 5);
+  assert.equal(app.evaluate("state.answerLog.filter(entry=>entry[3]==='retry').length"), 5);
+  assert.equal(app.evaluate('Object.keys(state.grammarProgress).length'), 0);
+});
+
+test('every typed grammar exercise gives a topic hint without supplying its answer', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  const canType = app.evaluate('canType');
+  const hint = app.evaluate(`(rule, [prompt, answer], value) => {
+    session = { type:'grammar', rule, current:{ prompt, answer, kind:'type' } };
+    return hintFor(value);
+  }`);
+  for (const rule of RULES) {
+    for (const q of [...rule.qs, ...rule.extra]) {
+      const [prompt, answer, options] = q;
+      if (!canType(q)) continue;
+      for (const wrong of [...options, 'xyz', answer.normalize('NFD').replaceAll('\u0308', '')]) {
+        if (germanKey(wrong) === germanKey(answer)) continue;
+        const clue = hint(rule, q, wrong);
+        assert.ok(clue.trim() && !clue.startsWith('Read both sides') && !clue.startsWith('Check what the task'), prompt);
+        assert.ok(!(` ${germanKey(clue)} `).includes(` ${germanKey(answer)} `), `${prompt} → ${answer}: ${clue}`);
+        if (!prompt.includes('___')) assert.doesNotMatch(clue, /gap|blank|missing part/i, prompt);
+      }
+    }
+  }
+});
+
+test('leaving during a typed retry resumes after the miss with one grade and no extra XP', async () => {
+  const app = boot(async () => response({ user: null }), empty(), {}, { 'wortwerk-grammar-input': 'type' });
+  await settle();
+  app.evaluate("startRule('plural')");
+  const question = app.elements.get('#content').innerHTML;
+  assert.match(question, /Type the plural/);
+  assert.doesNotMatch(question, /Type the missing part/);
+  app.evaluate("answer('Apfel')");
+  assert.match(app.elements.get('#feedback').innerHTML, /vowel/i);
+  assert.doesNotMatch(app.elements.get('#feedback').innerHTML, /Äpfel|translation|gap/i);
+  app.evaluate('exitSession();resumeSession()');
+  assert.equal(app.evaluate('session.index'), 1);
+  assert.equal(app.evaluate('session.current.prompt'), RULES.find(r => r.id === 'plural').qs[1][0]);
+  assert.equal(app.evaluate('session.current.firstTry'), undefined);
+  assert.equal(app.evaluate('state.xp'), 0);
+  assert.deepEqual([...app.evaluate('state.grammarProgress.plural.answers')], [false]);
+  assert.equal(app.evaluate('state.answerLog.length'), 1);
+});
+
 test('a wrong typed grammar answer gets one hinted retry; only the first try counts', async () => {
   const app = boot(async () => response({ user: null }), empty(), {}, { 'wortwerk-grammar-input': 'type' });
   await settle();
@@ -1863,6 +1968,42 @@ test('a wrong typed grammar answer gets one hinted retry; only the first try cou
   app.elements.get('#next').onclick();
   app.evaluate("setGrammarInput('choice');answer('xyz')");
   assert.equal(app.elements.get('#feedback').className, 'feedback bad');
+});
+
+test('typed vocabulary equivalents respect the person or number specified by the prompt', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  app.evaluate(`WORDS.push(
+    {id:WORDS.length, de:'die Erwachsene', en:'adult', pos:'noun', nounForm:'female'},
+    {id:WORDS.length+1, de:'das Möbel', en:'furniture', pos:'noun', nounForm:'singular'}
+  )`);
+  const accepts = app.evaluate(`(de, value) => {
+    const word=WORDS.find(w=>w.de===de);
+    session={type:'words',current:{...wordForm(word,4),word}};
+    return matchesAnswer(value);
+  }`);
+  assert.equal(accepts('der Erwachsene', 'die Erwachsene'), false);
+  assert.equal(accepts('die Erwachsene', 'der Erwachsene'), false);
+  assert.equal(accepts('die Erwachsene', 'Erwachsene'), true);
+  assert.equal(accepts('die Möbel', 'das Möbel'), false);
+  assert.equal(accepts('das Möbel', 'die Möbel'), false);
+});
+
+test('grammar hints distinguish feminine articles, dropped vowels and umlauts', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  const clue = app.evaluate(`(id, text, value) => {
+    const rule=RULES.find(r=>r.id===id);
+    const [prompt,answer]=rule.qs.find(([p])=>p.includes(text));
+    session={type:'grammar',rule,current:{prompt,answer,kind:'type'}};
+    return hintFor(value);
+  }`);
+  assert.match(clue('indefinite', 'Wir kaufen ___ Tasche', 'ein'), /gender.*changes from its subject form/);
+  assert.match(clue('comparative', 'comparative of “teuer”', 'teuerer'), /drops out/);
+  assert.notEqual(app.evaluate("mistakeKind('teuerer','teurer')"), 'umlaut');
+  assert.notEqual(app.evaluate("mistakeKind('baun','bauen')"), 'umlaut');
+  assert.equal(app.evaluate("mistakeKind('geubt','geübt')"), 'umlaut');
+  assert.match(clue('plural', 'der Apfel', 'Apfel'), /umlaut/);
 });
 
 test('typed vocabulary checks a typed article and credits only the word the card practises', async () => {

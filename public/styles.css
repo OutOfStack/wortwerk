@@ -239,7 +239,7 @@ h2{font-weight:600;letter-spacing:-.015em}
 .daybar{background:var(--good);border-radius:8px}.daybar.today{background:var(--sun)}.daybar.empty{background:var(--soft)}
 
 /* Practice. */
-.practice{border-radius:28px;border-color:var(--line)}
+.practice{min-width:0;border-radius:28px;border-color:var(--line)}
 .prompt{font-weight:600;letter-spacing:-.02em}
 .choice{min-height:58px;align-items:center;border:1.5px solid #e0dccf;box-shadow:0 2px 0 #e0dccf;font-size:16px}
 .choice:hover{border-color:var(--ink)}

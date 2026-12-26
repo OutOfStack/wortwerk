@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RULES } from '../public/grammar.js';
 import { WORDS } from '../public/vocabulary.js';
-import { THEORY, genderTip } from '../public/grammar-theory.js';
+import { THEORY, GENDER_CUES, genderTip, retryHint } from '../public/grammar-theory.js';
 import { RULE_IDS, ruleTarget, recordGrammarAnswer, grammarStatus, exerciseDeck, GRAMMAR_VERSION } from '../public/grammar-progress.js';
 import { upgradeProgress } from '../public/levels.js';
 
@@ -21,8 +21,9 @@ test('every grammar rule has its configured number of distinct exercises with on
       assert.equal(new Set(normalized).size, normalized.length, `Case-insensitive answer collision: ${prompt}`);
     }
     const theory = THEORY[rule.id];
-    assert.ok(theory.explanation && theory.choose && theory.note && theory.examples.length >= 2, rule.id);
-    assert.ok(theory.rows.every(row => row.length === theory.headers.length), rule.id);
+    assert.ok(theory.explanation && theory.choose.trim() && theory.note && theory.examples.length >= 2, rule.id);
+    assert.ok(theory.examples.every(([de, en]) => de.trim() && en.trim()), rule.id);
+    assert.ok(theory.rows.length && theory.rows.every(row => row.length === theory.headers.length && row.every(cell => cell.trim())), rule.id);
     assert.ok(theory.tips?.length >= 2, `${rule.id}: shortcuts`);
   }
   assert.ok(RULES.find(rule => rule.id === 'perfect').qs.some(([prompt, answer]) => prompt.includes('nach Berlin gefahren') && answer === 'bin'));
@@ -306,11 +307,11 @@ test('word order mixes structures immediately and requires checking beyond the o
 
 test('the article drill starts with everyday nouns and keeps further common nouns for later rounds', () => {
   const rule = RULES.find(rule => rule.id === 'articles');
-  const id = Object.fromEntries(WORDS.map(word => [word.de.split(' ').slice(1).join(' '), word.id]));
   const noun = ([prompt]) => prompt.replace(/^___ /, '').replace(/ \(.*\)$/, '');
+  const entry = q => q[1].toLowerCase() + ' ' + noun(q);
   // Level corrections must not change the first round: it keeps its original 80 nouns.
   assert.equal(rule.qs.length, 80);
-  assert.ok(rule.qs.every(exercise => id[noun(exercise)] < 1194), 'the first round never takes newly added nouns');
+  assert.ok(rule.qs.every(q => nounByName.get(entry(q)).id < 1194), 'the first round never takes newly added nouns');
   for (const [de, article] of [['Mann', 'der'], ['Frau', 'die'], ['Kind', 'das'], ['Mädchen', 'das'], ['Hund', 'der'], ['Katze', 'die']]) {
     assert.equal(rule.qs.find(exercise => noun(exercise) === de)?.[1], article, de);
   }
@@ -319,7 +320,8 @@ test('the article drill starts with everyday nouns and keeps further common noun
   const later = rule.extra.map(noun);
   assert.ok(later.length >= 300);
   assert.ok(['Schwester', 'Bruder', 'Fahrrad', 'Wohnung', 'Baum'].every(de => later.includes(de)));
-  assert.equal(new Set([...rule.qs.map(noun), ...later]).size, rule.qs.length + later.length, 'no noun repeats between rounds');
+  const entries = [...rule.qs, ...rule.extra].map(entry);
+  assert.equal(new Set(entries).size, entries.length, 'no article and noun pair repeats between rounds');
 });
 
 test('conjugation and sentence fixes stay correct', () => {
@@ -347,6 +349,91 @@ test('grammar sentences vary their verbs and objects instead of repeating a few'
   assert.equal(new Set(rule('separable').map(([prompt]) => prompt.match(/\((\p{L}+(?: \p{L}+)*)\)$/u)[1])).size >= 30, true, 'separable: 20 verbs with their meanings');
 });
 
+const nouns = WORDS.filter(word => word.pos === 'noun');
+const nounByName = new Map(nouns.map(word => [word.de, word]));
+
+function checkNoun({ id, de, nounForm, head, genderException }) {
+  const [article, noun] = de.split(' ');
+  // The original catalogue predates nounForm. New nouns must declare the intended use.
+  if (id >= 1583 || nounForm !== undefined) {
+    assert.ok(['singular', 'plural', 'male', 'female', 'femaleRole', 'diminutive'].includes(nounForm),
+      `${de}: specify nounForm (see docs/practice.md)`);
+  }
+  if (nounForm === 'plural' || nounForm === 'female') assert.equal(article, 'die', de);
+  if (nounForm === 'male') assert.equal(article, 'der', de);
+  if (nounForm === 'femaleRole') assert.match(de, /^die .+in$/, de);
+  if (nounForm === 'diminutive') assert.match(de, /^das .+(chen|lein)$/, de);
+  // The broad -e rule already explains its many exceptions. Check narrower patterns individually.
+  const cue = GENDER_CUES.find(([pattern,,,, form]) => !form && pattern.source !== 'e$' && pattern.test(noun));
+  const exception = !head && (!nounForm || nounForm === 'singular') && cue && cue[1] !== article;
+  if (exception) assert.equal(genderException, true, `${de}: check the article against “${cue[2]}”. Confirm a real exception with genderException: true`);
+  else assert.equal(genderException, undefined, `${de}: unexpected genderException`);
+  if (head !== undefined) {
+    assert.ok(!nounForm || nounForm === 'singular', `${de}: use one article clue`);
+    assert.ok(head && noun.length > head.length && noun.endsWith(head.toLowerCase()), `${de}: invalid head ${head}`);
+    const last = nounByName.get(`${article} ${head}`);
+    assert.ok(last && last.nounForm !== 'plural', `${de}: expected singular head ${article} ${head} in the vocabulary`);
+  }
+}
+
+test('new nouns need a reviewed form and compound heads must match their article', () => {
+  for (const word of nouns) checkNoun(word);
+  const sample = { id: WORDS.length, de: 'das Gartenhaus' };
+  assert.throws(() => checkNoun(sample), /nounForm/);
+  checkNoun({ ...sample, nounForm: 'singular', head: 'Haus' });
+  assert.throws(() => checkNoun({ ...sample, nounForm: 'singular', head: 'Garten' }), /invalid head/);
+  assert.throws(() => checkNoun({ ...sample, de: 'die Gartenhaus', nounForm: 'singular', head: 'Haus' }), /singular head/);
+  assert.throws(() => checkNoun({ ...sample, nounForm: 'plural' }));
+  assert.throws(() => checkNoun({ ...sample, nounForm: 'femaleRole' }));
+  const unusual = { id: WORDS.length, de: 'der Sprung', nounForm: 'singular' };
+  assert.throws(() => checkNoun(unusual), /check the article/);
+  checkNoun({ ...unusual, genderException: true });
+});
+
+test('spelling clues hold up against the vocabulary and plural banks', () => {
+  for (const [pattern, article, clue,, form] of GENDER_CUES) {
+    const matches = nouns.filter(word => (!form || word.nounForm === form) && pattern.test(word.de.slice(4)));
+    const correct = matches.filter(word => word.de.startsWith(article + ' ')).length;
+    assert.ok(correct > matches.length / 2, `${clue}: ${correct}/${matches.length}`);
+    if (form) assert.equal(correct, matches.length, clue);
+    if (clue.startsWith('Usually')) assert.ok(correct >= matches.length * 0.9, clue);
+  }
+  const plural = RULES.find(rule => rule.id === 'plural');
+  const feminine = [...plural.qs, ...plural.extra].filter(([prompt]) => prompt.startsWith('Choose the plural of “die '));
+  assert.ok(feminine.filter(([, answer]) => answer.endsWith('n')).length > feminine.length / 2);
+});
+
+test('ambiguous prompts specify the intended person, number or comparison', () => {
+  const articles = RULES.find(rule => rule.id === 'articles').extra;
+  for (const noun of ['Verwandte', 'Erwachsene', 'Jugendliche', 'Beamte']) {
+    assert.ok(articles.some(([prompt]) => prompt.startsWith(`___ ${noun} (the male `)), noun);
+  }
+  assert.ok(articles.some(([prompt]) => prompt.startsWith('___ Möbel ') && prompt.includes('plural')));
+  assert.ok(RULES.find(rule => rule.id === 'comparative').extra.some(([prompt]) => prompt.startsWith('Sprich bitte') && prompt.includes('comparative')));
+});
+
+test('retry hints use the task, even when one topic tests several skills', () => {
+  const clue = (id, part) => {
+    const rule = RULES.find(rule => rule.id === id);
+    const [prompt, answer] = [...rule.qs, ...rule.extra].find(([text]) => text.includes(part));
+    return retryHint(id, prompt, answer, 'form');
+  };
+  assert.match(clue('perfect', 'eingeschlafen.'), /change of place or state/);
+  assert.match(clue('perfect', 'geblieben.'), /exception/);
+  assert.match(clue('perfect', '(kaufen, Perfekt)'), /participle/);
+  assert.match(clue('participle', '“studieren”'), /-ieren/);
+  assert.match(clue('participle', '“verlieren”'), /inseparable/);
+  assert.match(clue('articles', 'Fahrkarte'), /last noun/);
+  assert.match(clue('articles', 'Käse'), /exception/);
+  assert.match(clue('local', '(Wo?'), /case/);
+  assert.match(clue('local', '(under;'), /preposition/);
+  assert.match(clue('nominative', 'Which phrase'), /whole phrase/);
+  assert.match(clue('comparative', 'am ___'), /already there/);
+  assert.match(clue('comparative', 'comparison word'), /linking word/);
+  assert.match(clue('present', 'lern___'), /just the ending/);
+  assert.doesNotMatch(retryHint('unknown', 'Rewrite the sentence.', 'test', 'form'), /gap/);
+});
+
 test('gender tips explain articles from compounds and endings, and never contradict the answer', () => {
   assert.match(genderTip('Zeitung', 'die'), /^Usually ‑ung, .* → die\.$/);
   assert.equal(genderTip('Montag', 'der'), 'Weekdays, months and seasons → der.');
@@ -355,11 +442,19 @@ test('gender tips explain articles from compounds and endings, and never contrad
   assert.equal(genderTip('Name', 'der'), 'Exception: most nouns ending in ‑e are die, but this one is der.');
   assert.equal(genderTip('Schwein', 'das'), '', 'a false compound (Sch·wein) and a non-matching -in stay silent');
   assert.equal(genderTip('Beispiel', 'das'), '', 'Beispiel is not Bei + Spiel');
-  const nouns = WORDS.filter(word => /^(der|die|das) \S+$/.test(word.de)).map(word => word.de.split(' '));
-  for (const [article, noun] of nouns) {
+  for (const noun of ['Ausflug', 'Aufzug']) assert.doesNotMatch(genderTip(noun, 'der'), /compound/, noun);
+  assert.equal(genderTip('Medizin', 'die'), '', 'a matching spelling alone cannot establish a female role');
+  assert.equal(genderTip('Zeichen', 'das'), '', 'a matching spelling alone cannot establish a diminutive');
+  assert.match(genderTip('Lehrerin', 'die'), /female roles/);
+  assert.match(genderTip('Moment', 'der'), /^Exception/);
+  let explained = 0;
+  for (const { de, head } of nouns) {
+    const [article, noun] = de.split(' ');
     const tip = genderTip(noun, article);
+    assert.equal(tip.includes('·'), Boolean(head), de);
+    if (tip && !tip.startsWith('Exception')) explained++;
     assert.equal(genderTip(noun, article[0].toUpperCase() + article.slice(1)), tip, `capitalized article for ${noun}`);
     assert.ok(!tip || tip.endsWith(`this one is ${article}.`) || tip.endsWith(`→ ${article}.`) || tip.includes(`last part, ${article} `), `${article} ${noun}: ${tip}`);
   }
-  assert.ok(nouns.filter(([article, noun]) => genderTip(noun, article) && !genderTip(noun, article).startsWith('Exception')).length >= nouns.length * 0.4, 'clues explain at least 40% of nouns');
+  assert.ok(explained >= nouns.length * 0.4, 'clues explain at least 40% of nouns');
 });

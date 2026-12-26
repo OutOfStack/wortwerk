@@ -61,6 +61,30 @@ accuracy. Progress → Words marked known lets you restore a word with its earli
 practice count intact. Guest exclusions remain on the device. Signed-in exclusions
 belong to the account and sync through D1.
 
+### Adding vocabulary
+
+Append each entry to [vocabulary.js](../public/vocabulary.js) with the next unused ID. Keep the
+German article in `de` and the English meaning in `en`. For new nouns, set `nounForm` once.
+The vocabulary and grammar exercises share that choice, including the English cue and retry hint.
+
+| `nounForm` | When to use it |
+| --- | --- |
+| `singular` | An ordinary singular noun, including compounds |
+| `plural` | The entry teaches a plural such as *die Möbel*. The prompt adds “plural”. |
+| `male` or `female` | The person needs specifying, as in *der Erwachsene*. The prompt adds the qualifier. |
+| `femaleRole` | The suffix *-in* denotes a female role, as in *die Lehrerin*. The same letters in *Medizin* are incidental. |
+| `diminutive` | A genuine diminutive in *-chen* or *-lein*, such as *das Brötchen* |
+
+For a confirmed compound, set `head` to the final noun without its article, for example
+`"head": "Haus"` for *das Gartenhaus*. The head must exist with the same article. Leave it out
+when the split is uncertain. New vocabulary cannot change the split of an existing word.
+
+`pnpm test` runs locally and in [CI](../.github/workflows/ci.yml) on pushes and pull requests.
+It checks every noun, even those outside the grammar deck. If a specific spelling pattern suggests
+a different article, verify the entry. Mark a confirmed exception such as *der Moment* with
+`"genderException": true`. The broad *-e* pattern already handles exceptions automatically.
+Check the translation, intended meaning and word formation against a dictionary when authoring.
+
 ### Spaced checks
 
 Learned words return as typed spaced checks scheduled by
@@ -78,7 +102,9 @@ Each topic has a **How to choose** guide, a table of forms, shortcuts, translate
 common mistakes. Choose or type an answer. Grammar, units and dictation accept ae/oe/ue and ss,
 but a plain vowel cannot stand in for an umlaut (*Apfel* and *Äpfel* differ).
 
-A wrong typed grammar answer gets one hinted retry. Only the first try affects the assessment.
+A wrong typed grammar answer gets one hinted retry. The clue depends on the task. For example,
+the Perfekt hint distinguishes choosing a helper from forming the participle. Only the first try
+affects the assessment. Leaving during the retry resumes at the next question.
 The second try earns no XP and is logged separately. After grading, feedback shows the completed
 German sentence and its English meaning. Translations are bundled in
 [grammar-translations.js](../public/grammar-translations.js). Single-word items use the vocabulary
@@ -157,7 +183,8 @@ grammar assessments unchanged.
 - **Match pairs** uses five German–English pairs from words already seen.
 - **Word order** builds sentences from shuffled words drawn from A1 and started topics.
 - **Listen and understand** has six recorded café questions.
-- **Sentence workshop** has nine exercises, including gaps, corrections and rewrites.
+- **Sentence workshop** has nine exercises. The five full-sentence rewrites offer one hinted retry.
+  Only the first answer counts towards XP and the lesson score.
 - **Germany & German life** has four readings about neighbours, Berlin, Switzerland and Sunday breakfast.
 
 Today shows the best full-round score for each short listening, sentence or reading lesson.

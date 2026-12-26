@@ -1,7 +1,7 @@
 // Additional exercises mixed into later practice cycles. The first cycle of each
 // topic uses its curated questions; these banks widen the people, nouns, verbs and
 // sentence patterns without changing any topic's window size or progress keys.
-import { WORDS } from './vocabulary.js';
+import { WORDS, meaningCue } from './vocabulary.js';
 import { pluralOptions, separatedOptions } from './grammar-options.js';
 
 const key = value => value.toLowerCase().trim();
@@ -85,11 +85,12 @@ const REPLACED_SLOT_IDS = new Set([30, 31, 32, 33, 34, 56, 57, 58, 59, 68, 69, 7
 export const ARTICLE_NOUNS = nouns.slice(0, 80).map(word => REPLACED_SLOT_IDS.has(word.id) ? commonNouns[nextCommon++] : word);
 if (nextCommon !== COMMON_NOUNS.length || commonNouns.some(word => !word)) throw new Error('Article nouns must fill every A2 slot');
 
-// Every other common A1 noun, plus the earlier A2 selection, with the English meaning as a cue.
-const articles = nouns.slice(80).filter((word, i) => !ARTICLE_NOUNS.includes(word) && (word.level === 'A1' || i % 4 === 1)).map(word => {
+export function articleQuestion(word) {
   const [article, ...noun] = word.de.split(' ');
-  return q(`___ ${noun.join(' ')} (the ${word.en})`, article, ['der', 'die', 'das', 'den']);
-});
+  return q(`___ ${noun.join(' ')} (the ${meaningCue(word)})`, article, ['der', 'die', 'das', 'den']);
+}
+// Every other common A1 noun, plus the earlier A2 selection, with the English meaning as a cue.
+const articles = nouns.slice(80).filter((word, i) => !ARTICLE_NOUNS.includes(word) && (word.level === 'A1' || i % 4 === 1)).map(articleQuestion);
 
 // [frame, gender, noun, sentence end]; all nouns keep their singular form in the accusative.
 const accusativePairs = [
@@ -250,7 +251,7 @@ const comparative = [
   q('Mein Bruder ist ___ als ich. (klug)', 'klüger', ['kluger', 'klug', 'am klügsten']),
   q('Im Winter ist es abends ___ als im Sommer. (dunkel)', 'dunkler', ['dunkeler', 'dunkel', 'am dunkelsten']),
   q('Die Musik ist jetzt ___ als vorher. (laut)', 'lauter', ['laut', 'läuter', 'am lautesten']),
-  q('Sprich bitte ___! Das Baby schläft. (leise)', 'leiser', ['leise', 'leisere', 'am leisesten']),
+  q('Sprich bitte ___! Das Baby schläft. (leise; comparative)', 'leiser', ['leise', 'leisere', 'am leisesten']),
   q('Diese Übung ist ___ als die erste. (einfach)', 'einfacher', ['einfach', 'einfacherer', 'am einfachsten']),
   q('Die Prüfung war ___ als der Test. (schwierig)', 'schwieriger', ['schwierig', 'schwierigerer', 'am schwierigsten']),
   q('Am Wochenende stehe ich ___ auf als in der Woche. (spät)', 'später', ['spät', 'späterer', 'am spätesten']),
