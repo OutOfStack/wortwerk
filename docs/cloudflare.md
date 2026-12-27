@@ -92,6 +92,21 @@ Google link takes precedence over a changed email and cannot be transferred by m
 Learners can also open **Help and settings → Sign-in methods**. Linking requires the
 same verified email and the current password. A Google-only learner must confirm their
 Google identity and add a password before disconnecting Google with that password.
+After a Google email change, the linked subject still verifies the learner. The original
+Wortwerk email remains the username for password sign-in.
+
+### Account deletion
+
+**Help and settings → Delete account** requires explicit confirmation and a fresh password
+check, or a Google credential scoped to deletion for Google-only accounts. Password deletion
+works without a configured Google client. D1 removes the user, sessions and progress in one
+transaction. The browser clears that account’s local progress, drafts and unfinished round.
+Offline copies on other devices need to be cleared there. Guest data stays separate.
+
+Disconnecting or deleting a linked account also requests [Google consent revocation](https://developers.google.com/identity/gsi/web/guides/revoke)
+using the linked subject. If Google is unreachable, the page links to Google Account connections.
+
+### Google credential verification
 
 The browser holds the ID token in memory during sign-in. The Worker
 [verifies it](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)

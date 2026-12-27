@@ -14,6 +14,7 @@ export default function Terms() {
       <h2>Your account</h2>
       <p>Use an email address or Google account you control. Keep your password and sign-in codes private. Sign out on shared devices and contact us if you think someone else has accessed your account.</p>
       <p>You can link Google to a password account after confirming your password. Both methods open the same saved progress. If you started with Google, add a password before disconnecting it.</p>
+      <p>To permanently delete your account and saved progress, choose <strong>Help and settings → Delete account</strong>. You can also request deletion by email using the contact below.</p>
     </section>
     <section>
       <h2>Saving your work</h2>

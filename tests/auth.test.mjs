@@ -295,7 +295,40 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     ]) assert.equal((await call('/api/progress', { ...save, revision: 13, progress: { ...logged, ...invalid } }, a.cookie)).response.status, 400, JSON.stringify(invalid));
   }));
 
-test('Google sign-in, explicit linking and account isolation in Workers', async () => {
+test('deletion requires fresh confirmation and removes only the current account, even without Google configured', () =>
+  withAccounts({}, async ({ db, call, register }) => {
+    const alice = await register('delete@example.test');
+    const bob = await register('keep@example.test');
+    const second = await call('/api/auth/login', { email: alice.result.user.email, password });
+    const userId = alice.result.user.id;
+    for (const learner of [alice, bob]) {
+      const saved = await call('/api/progress', { userId: learner.result.user.id, revision: 0, progress }, learner.cookie);
+      assert.equal(saved.response.status, 200);
+    }
+    const endpoint = '/api/auth/delete-account';
+    const form = { userId, password, confirmDelete: true };
+    assert.equal((await call('/api/auth/delete-options', {}, alice.cookie)).result.action, 'delete-account');
+    assert.equal((await call(endpoint, form)).response.status, 403);
+    assert.equal((await call(endpoint, form, bob.cookie)).response.status, 403);
+    assert.equal((await call(endpoint, form, alice.cookie, { origin: 'https://other.test' })).response.status, 403);
+    assert.equal((await call(endpoint, { ...form, confirmDelete: 'true' }, alice.cookie)).response.status, 400);
+    assert.equal((await call(endpoint, { ...form, password: 'wrong' }, alice.cookie)).response.status, 401);
+    assert.equal((await call('/api/progress', undefined, alice.cookie)).result.revision, 1);
+    const deleted = await call(endpoint, form, alice.cookie);
+    assert.equal(deleted.result.deleted, true);
+    assert.match(deleted.response.headers.get('set-cookie'), /Max-Age=0/);
+    for (const session of [alice, second]) {
+      assert.equal((await call('/api/auth/me', undefined, session.cookie)).result.user, null);
+    }
+    assert.equal(await db.prepare('SELECT count(*) AS n FROM learner_progress WHERE user_id = ?').bind(userId).first('n'), 0);
+    assert.equal((await call('/api/progress', undefined, bob.cookie)).result.revision, 1);
+    const recreated = await register(alice.result.user.email);
+    assert.equal(recreated.response.status, 201);
+    assert.notEqual(recreated.result.user.id, userId);
+    assert.equal((await call('/api/progress', undefined, recreated.cookie)).result.progress, null);
+  }));
+
+async function withGoogle(run) {
   const clientId = 'test-client.apps.googleusercontent.com';
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const jwk = { ...await exportJWK(publicKey), kid: 'test-key', alg: 'RS256' };
@@ -309,14 +342,14 @@ test('Google sign-in, explicit linking and account isolation in Workers', async 
     },
   };
   await withAccounts(options, async ({ db, call, register }) => {
-    const start = cookie => call('/api/auth/google-options', {}, cookie);
+    const start = (cookie, endpoint = 'google-options') => call('/api/auth/' + endpoint, {}, cookie);
     const login = email => call('/api/auth/login', { email, password });
     const signOut = async cookie => {
       assert.equal((await call('/api/auth/logout', {}, cookie)).response.status, 200);
       assert.equal((await call('/api/auth/me', undefined, cookie)).result.user, null);
     };
-    async function prepare(claims, session, key = privateKey) {
-      const challenge = await start(session);
+    async function prepare(claims, session, { key = privateKey, endpoint = 'google-options' } = {}) {
+      const challenge = await start(session, endpoint);
       assert.equal(challenge.result.clientId, clientId);
       assert.match(challenge.response.headers.get('set-cookie'), /HttpOnly; SameSite=Strict; Max-Age=600; Secure/);
       const now = Math.floor(Date.now() / 1000);
@@ -329,7 +362,12 @@ test('Google sign-in, explicit linking and account isolation in Workers', async 
     }
     const finish = ({ cookie, credential, action }, data = {}, headers) =>
       call('/api/auth/' + action, { credential, ...data }, cookie, headers);
+    await run({ alice, bob, db, call, register, start, login, signOut, prepare, finish });
+  });
+}
 
+test('Google sign-in, explicit linking and account isolation in Workers', () =>
+  withGoogle(async ({ alice, bob, db, call, register, start, login, signOut, prepare, finish }) => {
     // Dismissing the chooser or opening the page never creates a learner or session.
     assert.equal((await start()).result.action, 'google');
     assert.equal((await call('/api/auth/google-options', {}, undefined, { origin: 'https://evil.test' })).response.status, 403);
@@ -344,7 +382,7 @@ test('Google sign-in, explicit linking and account isolation in Workers', async 
       { sub: '' }, { email_verified: false }, { email_verified: 'true' }, { email: 'bad' },
     ]) assert.equal((await finish(await prepare({ ...bob, ...claims }))).response.status, 401);
     const otherKey = await generateKeyPair('RS256');
-    assert.equal((await finish(await prepare(bob, undefined, otherKey.privateKey))).response.status, 401);
+    assert.equal((await finish(await prepare(bob, undefined, { key: otherKey.privateKey }))).response.status, 401);
     assert.equal(await db.prepare('SELECT count(*) AS n FROM auth_users').first('n'), 0);
 
     const differentBrowser = await start();
@@ -359,12 +397,13 @@ test('Google sign-in, explicit linking and account isolation in Workers', async 
     const bobForm = { userId: bobId, password, confirmPassword: password };
     assert.equal((await call('/api/auth/unlink-google', bobForm, first.cookie)).response.status, 409);
     assert.equal((await finish(await prepare(alice, first.cookie), bobForm)).response.status, 403);
-    const add = await prepare(bob, first.cookie);
+    const add = await prepare({ ...bob, email: 'renamed@example.test' }, first.cookie);
     assert.equal(add.action, 'add-password');
     assert.equal((await finish(add, { ...bobForm, password: 'bad' })).response.status, 400);
     assert.equal((await finish(add, { ...bobForm, confirmPassword: 'wrong' })).response.status, 400);
     const added = await finish(add, bobForm);
     assert.equal(added.response.status, 200);
+    assert.equal(added.result.user.email, bob.email);
     assert.equal((await call('/api/auth/me', undefined, first.cookie)).result.user, null);
     await signOut(added.cookie);
     assert.equal((await finish(attempt)).response.status, 403, 'a signed-out token cannot be replayed');
@@ -403,6 +442,7 @@ test('Google sign-in, explicit linking and account isolation in Workers', async 
     assert.equal((await call('/api/auth/unlink-google', { ...form, password: 'wrong' }, returning.cookie)).response.status, 401);
     const disconnected = await call('/api/auth/unlink-google', form, returning.cookie);
     assert.equal(disconnected.response.status, 200);
+    assert.equal(disconnected.result.revokeGoogle, alice.sub);
     await signOut(disconnected.cookie);
     const match = await prepare({ ...alice, email: 'Alice@Example.test' });
     assert.deepEqual((await finish(match)).result, { linkEmail: alice.email });
@@ -426,5 +466,33 @@ test('Google sign-in, explicit linking and account isolation in Workers', async 
     assert.equal((await call('/api/progress', undefined, switched.cookie)).result.progress, null);
     assert.equal((await call('/api/progress', save, switched.cookie)).response.status, 409);
     await signOut(switched.cookie);
-  });
-});
+  }));
+
+test('linked and Google-only deletion require the correct method, subject and purpose', () =>
+  withGoogle(async ({ alice, bob, db, call, register, start, prepare, finish }) => {
+    const account = await register(alice.email);
+    const aliceId = account.result.user.id;
+    const form = { userId: aliceId, password };
+    const linked = await finish(await prepare(alice, account.cookie), form);
+    const linkedDelete = await start(linked.cookie, 'delete-options');
+    assert.equal(linkedDelete.result.action, 'delete-account');
+    assert.equal(linkedDelete.result.nonce, undefined);
+    const removed = await call('/api/auth/delete-account', { ...form, confirmDelete: true }, linked.cookie);
+    assert.equal(removed.response.status, 200);
+    assert.equal(removed.result.revokeGoogle, alice.sub);
+    const bobId = (await finish(await prepare(bob))).result.user.id;
+    const fresh = await finish(await prepare(alice));
+    assert.equal(fresh.response.status, 201);
+    assert.notEqual(fresh.result.user.id, aliceId);
+    const deletion = { userId: fresh.result.user.id, confirmDelete: true };
+    const forPassword = await prepare(alice, fresh.cookie);
+    assert.equal((await finish({ ...forPassword, action: 'delete-account' }, deletion)).response.status, 403);
+    const wrong = await prepare(bob, fresh.cookie, { endpoint: 'delete-options' });
+    assert.equal((await finish(wrong, deletion)).response.status, 403);
+    const remove = await prepare({ ...alice, email: bob.email }, fresh.cookie, { endpoint: 'delete-options' });
+    assert.equal(remove.action, 'delete-account');
+    assert.equal((await finish(remove, { ...deletion, confirmDelete: false })).response.status, 400);
+    assert.deepEqual((await finish(remove, deletion)).result, { deleted: true, revokeGoogle: alice.sub });
+    assert.equal((await finish(remove, deletion)).response.status, 403);
+    assert.equal(await db.prepare('SELECT id FROM auth_users WHERE google_sub = ?').bind(bob.sub).first('id'), bobId);
+  }));

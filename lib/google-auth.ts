@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createRemoteJWKSet, errors, jwtVerify } from 'jose';
 import {
-  createSession, digest, getUser, HttpError, isLocal, json, rateLimit, readJson, readToken, sessionHash,
+  clearSessionCookie, createSession, digest, getUser, HttpError, isLocal, json, rateLimit, readJson, readToken, sessionHash,
   type User,
 } from './auth';
 import { hashPassword, normalizeEmail, PASSWORD_HELP, validPassword, verifyPassword } from './password';
@@ -19,14 +19,17 @@ function nonce(request: Request, secret: string, action: string) {
   return digest(`${secret}:${sessionHash(request) ?? 'guest'}:${action}`);
 }
 
-async function options(db: D1Database, request: Request, clientId?: string) {
+async function options(db: D1Database, request: Request, deleting: boolean, clientId?: string) {
   const user = await getUser(db, request);
-  if (!clientId) return json({ user, action: null });
+  if (!clientId && !(deleting && user)) return json({ user, action: null });
   const methods = user && await db.prepare(`SELECT google_sub IS NOT NULL AS google,
     password_hash != '' AS password FROM auth_users WHERE id = ?`).bind(user.id).first();
-  const action = !user ? 'google' : !methods?.google ? 'link-google'
+  const action = !user ? 'google' : deleting ? 'delete-account' : !methods?.google ? 'link-google'
     : methods.password ? 'unlink-google' : 'add-password';
-  if (action === 'unlink-google') return json({ user, action });
+  if (action === 'unlink-google' || (deleting && methods?.password)) {
+    return json({ user, action, clientId: methods?.google ? clientId : undefined });
+  }
+  if (!clientId) throw new HttpError(503, 'Google is unavailable. See the privacy policy to request deletion by email.');
 
   const secret = randomBytes(32).toString('hex');
   return json({ user, action, clientId, nonce: nonce(request, secret, action) }, 200, {
@@ -34,7 +37,8 @@ async function options(db: D1Database, request: Request, clientId?: string) {
   });
 }
 
-async function verifyGoogle(request: Request, clientId: string, action: string, credential: unknown) {
+async function verifyGoogle(request: Request, clientId: string | undefined, action: string, credential: unknown) {
+  if (!clientId) throw new HttpError(404, 'Google sign-in is unavailable.');
   const secret = readToken(request.headers, challengeCookie(request));
   if (!secret) throw new HttpError(403, retry);
   if (typeof credential !== 'string' || !credential) throw new HttpError(400, 'Choose a Google account.');
@@ -86,8 +90,8 @@ async function linkGoogle(db: D1Database, user: User, identity: Identity) {
   if (!result.meta.changes) throw new HttpError(409, 'Google is already linked. Please reload.');
 }
 
-async function signedIn(db: D1Database, request: Request, user: User, status = 200) {
-  return json({ user }, status, { 'Set-Cookie': await createSession(db, request, user) });
+async function signedIn(db: D1Database, request: Request, user: User, status = 200, revokeGoogle?: string | null) {
+  return json({ user, revokeGoogle }, status, { 'Set-Cookie': await createSession(db, request, user) });
 }
 
 async function signIn(db: D1Database, request: Request, identity: Identity, input: Record<string, unknown>) {
@@ -126,8 +130,8 @@ async function signIn(db: D1Database, request: Request, identity: Identity, inpu
 }
 
 export async function googleAuth(db: D1Database, request: Request, action: string, clientId?: string) {
-  if (action === 'google-options') return options(db, request, clientId);
-  if (!clientId) throw new HttpError(404, 'Google sign-in is unavailable.');
+  if (action === 'google-options' || action === 'delete-options') return options(db, request, action === 'delete-options', clientId);
+  if (!clientId && action !== 'delete-account') throw new HttpError(404, 'Google sign-in is unavailable.');
   const input = await readJson(request, 8192) as Record<string, unknown> | null;
   const user = await getUser(db, request);
   if (action === 'google') {
@@ -142,18 +146,37 @@ export async function googleAuth(db: D1Database, request: Request, action: strin
     .bind(user.id).first<{ google_sub: string | null; password_hash: string }>();
   if (!methods) throw new HttpError(403, retry);
 
+  async function confirmGoogle(sub: string | null) {
+    const identity = await verifyGoogle(request, clientId, action, input?.credential);
+    if (sub !== identity.sub) throw new HttpError(403, 'Choose the Google account linked to Wortwerk.');
+    await redeem(db, identity);
+  }
+
+  if (action === 'delete-account') {
+    if (input.confirmDelete !== true) throw new HttpError(400, 'Confirm permanent deletion of your account.');
+    if (methods.password_hash) await confirmPassword(password, methods.password_hash);
+    else await confirmGoogle(methods.google_sub);
+
+    // Recheck the session and sign-in methods after authentication. Sessions cascade, progress does not.
+    const [removed] = await db.batch([
+      db.prepare(`DELETE FROM auth_users WHERE id = ? AND password_hash = ? AND google_sub IS ?
+        AND EXISTS (SELECT 1 FROM auth_sessions WHERE user_id = auth_users.id AND token_hash = ? AND expires_at > ?)`)
+        .bind(user.id, methods.password_hash, methods.google_sub, sessionHash(request), Date.now()),
+      db.prepare('DELETE FROM learner_progress WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM auth_users WHERE id = ?)')
+        .bind(user.id, user.id),
+    ]);
+    if (!removed.meta.changes) throw new HttpError(409, 'Your account changed. Please sign in again.');
+    return json({ deleted: true, revokeGoogle: methods.google_sub }, 200, { 'Set-Cookie': clearSessionCookie(request) });
+  }
+
   let update: D1PreparedStatement;
   if (action === 'add-password') {
     if (!methods.google_sub || methods.password_hash) throw new HttpError(409, retry);
     if (!validPassword(password)) throw new HttpError(400, PASSWORD_HELP);
     if (password !== input.confirmPassword) throw new HttpError(400, 'Passwords do not match.');
-    const identity = await verifyGoogle(request, clientId, action, input.credential);
-    if (methods.google_sub !== identity.sub || user.email !== identity.email) {
-      throw new HttpError(403, 'Choose the Google account linked to this email.');
-    }
-    await redeem(db, identity);
+    await confirmGoogle(methods.google_sub);
     update = db.prepare(`UPDATE auth_users SET password_hash = ? WHERE id = ? AND google_sub = ? AND password_hash = ''`)
-      .bind(await hashPassword(password), user.id, identity.sub);
+      .bind(await hashPassword(password), user.id, methods.google_sub);
   } else {
     if (!methods.password_hash) throw new HttpError(409, 'Add a password before disconnecting Google.');
     await confirmPassword(password, methods.password_hash);
@@ -166,5 +189,5 @@ export async function googleAuth(db: D1Database, request: Request, action: strin
   }
   const result = await update.run();
   if (!result.meta.changes) throw new HttpError(409, 'Sign-in methods changed or Google is already linked. Please reload.');
-  return signedIn(db, request, user);
+  return signedIn(db, request, user, 200, action === 'unlink-google' ? methods.google_sub : undefined);
 }

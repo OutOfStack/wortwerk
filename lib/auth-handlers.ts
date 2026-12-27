@@ -7,7 +7,7 @@ export async function authPost(db: D1Database, request: Request, action: string,
   try {
     guardMutation(request);
     if (action === 'logout') return json({ signedOut: true }, 200, { 'Set-Cookie': await endSession(db, request) });
-    if (['google-options', 'google', 'link-google', 'add-password', 'unlink-google'].includes(action)) {
+    if (['google-options', 'google', 'link-google', 'add-password', 'unlink-google', 'delete-options', 'delete-account'].includes(action)) {
       return await googleAuth(db, request, action, googleClientId);
     }
     if (!['login', 'register'].includes(action)) throw new HttpError(404, 'Not found.');

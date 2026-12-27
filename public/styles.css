@@ -585,7 +585,11 @@ details.also{margin-top:8px;font-size:14px}details.also summary{cursor:pointer;f
 .auth-email{font-weight:650}
 .auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;margin:20px 0 -12px}
 .auth-divider::before,.auth-divider::after{content:"";height:1px;background:var(--line);flex:1}
-.auth-card .auth-error a{text-decoration:underline}
+.auth-card p a{text-decoration:underline}
+.delete-confirm{display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer}
+.delete-confirm input{flex:none;width:22px;height:22px;padding:0;accent-color:var(--accent-text)}
+.primary.delete-button{background:var(--accent-text);border-color:var(--accent-text);color:var(--card)}
+.primary.delete-button:hover{filter:brightness(.92)}
 .auth-card a.auth-switch{display:block;text-align:center}
 .auth-card .auth-email~.guest-link{margin-top:24px}
 

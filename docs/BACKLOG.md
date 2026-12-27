@@ -17,7 +17,7 @@
 
 - **Google rollout.** [Set the web client ID](cloudflare.md#google-sign-in) and check the real account chooser, cancellation, linking and sign-out on the authorised origins before release. Local regression tests use signed test credentials.
 - **Email verification and password reset.** Define recovery for password accounts and how it interacts with linked sign-in methods.
-- **Account data export and deletion.** Cover progress, linked identities and sessions. Explain what happens to device copies and unsynced drafts.
+- **Account data export.** Include saved progress and explain how to handle unsynced drafts.
 
 ## Speaking and conversation
 
@@ -35,6 +35,7 @@
 
 | Area | Verified behaviour |
 | --- | --- |
+| [Account deletion](cloudflare.md#account-deletion) | Confirm with a password or a fresh Google-only sign-in. Deletion removes the account, all sessions, saved progress and this browser’s account drafts while keeping guest progress. Disconnecting or deleting a linked account requests Google consent revocation. |
 | [Privacy policy](../app/privacy/page.tsx) and [terms of service](../app/terms/page.tsx) | Public pages at `/privacy` and `/terms` are linked from the homepage, sign-in and Help & settings. |
 | [Google sign-in](cloudflare.md#google-sign-in) | Optional Google sign-in and password sign-in share one account. A matching email prompts for the existing password before linking. Google-only learners can add a password before disconnecting Google. |
 | [Shared TypeScript](../shared/browser.ts) | The browser, Worker and tests share typed progress and scoring code. Browser storage and rendering remain in `public/app.js`. |

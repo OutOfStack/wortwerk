@@ -138,9 +138,11 @@ export async function progressPost(db: D1Database, request: Request) {
     if (userId !== user.id) throw new HttpError(409, 'The signed-in account changed. Reload before continuing.');
     const payload = JSON.stringify(progress);
     const result = revision === 0
-      ? await db.prepare(`INSERT INTO learner_progress (user_id, payload, updated_at, revision) VALUES (?, ?, ?, 1)
+      // An in-flight first save must not recreate progress after account deletion.
+      ? await db.prepare(`INSERT INTO learner_progress (user_id, payload, updated_at, revision)
+          SELECT id, ?, ?, 1 FROM auth_users WHERE id = ?
           ON CONFLICT(user_id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at, revision = 1
-          WHERE learner_progress.revision = 0`).bind(user.id, payload, Date.now()).run()
+          WHERE learner_progress.revision = 0`).bind(payload, Date.now(), user.id).run()
       : await db.prepare(`UPDATE learner_progress SET payload = ?, updated_at = ?, revision = revision + 1
           WHERE user_id = ? AND revision = ?`).bind(payload, Date.now(), user.id, revision).run();
     if (!result.meta.changes) throw new HttpError(409, 'Progress changed in another tab or device. Reload to use the latest saved progress.');

@@ -10,6 +10,7 @@ import {
  firstCheck, reviewWord, isRetained, RETAINED_STABILITY, DESIRED_RETENTION,
  LOG_DAYS, logEntry, appendLog, mergeLogs, entriesBetween, tally,
  defaultState, sameProgress, noteSend, landed,
+ LEGACY_COPY, DEVICE_COPY, DRAFT_PREFIX, DRAFT_TAB, ACCOUNT_DELETED, roundKey,
  PICTURES, offlineMedia, CLUES, COMPOUNDS, CONTRASTS, soundFile, recallDeck, recallLabel, personalChallenges, grammarQuestion, grammarNumber,
  BANKS, EXERCISES, practicePool, practiceResults, selectPractice,
 } from './learning.js';
@@ -32,8 +33,6 @@ let state=structuredClone(defaultState);
 let currentView='today', session=null;
 const $=s=>document.querySelector(s), content=$('#content');
 let account=null, ready=false, revision=0, dirty=false, saving=null, changeNumber=0, syncBlocked=false;
-const LEGACY_COPY='wortwerk-account-progress', DEVICE_COPY='wortwerk-account-cache';
-const DRAFT_PREFIX='wortwerk-account-draft:', DRAFT_TAB='wortwerk-active-draft';
 let offlineStart=false, draft=null, draftSaved=false, conflict=false, otherDrafts=[], sent=null, resolving=false, keepChosen=false;
 // Each page owns one draft key and holds a Web Lock on it while open, so other tabs can tell
 // a live tab's draft from one a closed tab left behind.
@@ -169,6 +168,7 @@ function flushProgress(){
         const response=await fetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body,keepalive:new TextEncoder().encode(body).length<=65536}).catch(()=>null);
         if(!response){syncNotice(OFFLINE+' Your unsaved progress is '+draftLocation(),true);return false}
         const result=await response.json();
+        if(!ready)return false;
         if(!response.ok){
           if(response.status===409){
             const latest=await fetchAccountProgress().catch(()=>null);
@@ -376,7 +376,7 @@ function exitSession(){go(session.guided||['unit','dictation','extra','recall'].
 // restart or Exit can resume it. Answers are saved as they are given; a resumed round starts after the
 // last answered question, so nothing is counted twice. Finishing a round forgets it.
 const SESSION_DAYS=3;
-const sessionKey=()=>`wortwerk-session:${account?.id||'guest'}`;
+const sessionKey=()=>roundKey(account?.id||'guest');
 const WORD_BY_ID=new Map(WORDS.map(word=>[word.id,word]));
 function remaining(round,index=round.index){
  return Math.min(round.items.length-index,round.limit?round.limit-round.answered:Infinity);
@@ -507,7 +507,7 @@ function renderHelp(){
  const card=(title,body)=>`<section class="help-card"><h2>${title}</h2>${body}</section>`;
  const typed=grammarInput()==='type';
  content.innerHTML=`<section class="page"><span class="eyebrow">Help &amp; settings</span><h1>How Wortwerk works.</h1>
-<section class="settings" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2><div class="setting-row"><span><strong>Read German aloud after each answer</strong><small>${germanVoice?'Uses the German voice on this device.':'A German voice is needed. Check your device’s speech settings.'}</small></span><button class="filter${state.sound?' active':''}" id="soundSetting" aria-pressed="${Boolean(state.sound)}"${germanVoice?'':' disabled'}>${state.sound?'On':'Off'}</button></div><div class="setting-row"><span><strong>Grammar answers</strong><small>You can also switch during practice.</small></span><span class="input-toggle" role="group" aria-label="Default grammar answer mode"><button class="filter${typed?'':' active'}" data-default-input="choice" aria-pressed="${!typed}">Choose</button><button class="filter${typed?' active':''}" data-default-input="type" aria-pressed="${typed}">Type</button></span></div><p class="meta">${account?'Progress is saved to your account. <a href="/sign-in">Sign-in methods</a>.':'Progress is saved on this device. <a href="/sign-in">Sign in</a> to use it on other devices.'} The colour theme button is in the top bar.</p>
+<section class="settings" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2><div class="setting-row"><span><strong>Read German aloud after each answer</strong><small>${germanVoice?'Uses the German voice on this device.':'A German voice is needed. Check your device’s speech settings.'}</small></span><button class="filter${state.sound?' active':''}" id="soundSetting" aria-pressed="${Boolean(state.sound)}"${germanVoice?'':' disabled'}>${state.sound?'On':'Off'}</button></div><div class="setting-row"><span><strong>Grammar answers</strong><small>You can also switch during practice.</small></span><span class="input-toggle" role="group" aria-label="Default grammar answer mode"><button class="filter${typed?'':' active'}" data-default-input="choice" aria-pressed="${!typed}">Choose</button><button class="filter${typed?' active':''}" data-default-input="type" aria-pressed="${typed}">Type</button></span></div><p class="meta">${account?'Progress is saved to your account. <a href="/sign-in">Sign-in methods</a> · <a href="/sign-in?delete">Delete account</a>.<br>':'Progress is saved on this device. <a href="/sign-in">Sign in</a> to use it on other devices.'} The colour theme button is in the top bar.</p>
 <nav class="legal-links" aria-label="Wortwerk policies"><a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a></nav></section>
 <div class="help-grid">
 ${card('Today’s practice',`<p>One round of about ${WORD_ROUND} words and ${GRAMMAR_IN_ROUND} grammar items. Due checks come first, oldest first. Then come words you’ve started, beginning with the ones you last got wrong. New words only join while fewer than ${ACTIVE_LIMIT} words are in progress, so each word comes back often enough to be learned. The grammar is a review of a passed topic when one is due, otherwise the next exercises of the topic you’re working on.</p><p>Today shows exactly what the round holds, and which due checks wait for the next round. You can resume one unfinished round on this device for three days. Match pairs always starts fresh and leaves your saved round in place.</p>`)}
@@ -1624,6 +1624,14 @@ const helpButton=$('#helpBtn');if(helpButton)helpButton.onclick=()=>go('help');
 if(speech){loadVoices();speech.addEventListener?.('voiceschanged',loadVoices)}
 window.addEventListener('beforeunload',event=>{if(dirty&&!draftSaved){event.preventDefault();event.returnValue=''}});
 window.addEventListener('online',()=>void reconnect());
+window.addEventListener('storage',event=>{
+ if(event.key===ACCOUNT_DELETED&&account&&event.newValue===account.id){
+  ready=false;dirty=false;session=null;location.replace('/');
+ }
+});
+window.addEventListener('pageshow',event=>{
+ if(event.persisted&&account&&(!dirty||draftSaved)&&readDeviceCopy()?.account?.id!==account.id)location.reload();
+});
 // The service worker keeps an offline copy of the app; see sw.js. On the first visit this page loaded
 // before the worker existed, so it hands over the files it already fetched to be kept as well.
 const worker=window.navigator?.serviceWorker;

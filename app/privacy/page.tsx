@@ -19,6 +19,7 @@ export default function Privacy() {
       <h2>When you use Google</h2>
       <p>Where Google sign-in is available, the sign-in page loads Google’s button. If you choose Google, we check a short-lived ID token and use your verified email and unique Google account identifier to sign you in or link your account. We don’t save the token or request access to Gmail, Drive or contacts.</p>
       <p>If your email matches an existing password account, we ask for its password before linking. You can disconnect Google in <strong>Help and settings → Sign-in methods</strong> after setting a password. This removes the Google identifier from your account and keeps your saved progress.</p>
+      <p>When you disconnect Google or delete a linked account, we ask Google to revoke consent to share your sign-in details. If Google can’t confirm this, you can remove Wortwerk in <a href="https://myaccount.google.com/connections">Google Account connections</a>.</p>
     </section>
     <section>
       <h2>Services that process data</h2>
@@ -29,7 +30,8 @@ export default function Privacy() {
     <section>
       <h2>Keeping and clearing data</h2>
       <p>We keep your account and saved progress while your account exists. The answer log limit applies to individual answers. Your overall scores and review schedule can last longer.</p>
-      <p>Clearing site data in your browser removes local copies, including guest progress and unsent work. It leaves your online account intact. If you request account deletion, also clear site data on each device to remove offline copies.</p>
+      <p>While signed in, choose <strong>Help and settings → Delete account</strong>. Confirm with your password or, for a Google-only account, with Google. Deletion permanently removes your account and saved progress, ends all Wortwerk sessions and clears the account’s offline data in this browser. Guest progress stays separate.</p>
+      <p>Clear site data on other devices to remove offline copies. Clearing site data also removes guest progress and unsent work in that browser. It won’t delete an online account.</p>
     </section>
   </LegalPage>;
 }

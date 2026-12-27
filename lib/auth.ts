@@ -97,6 +97,10 @@ export async function createSession(db: D1Database, request: Request, user: User
 export async function endSession(db: D1Database, request: Request) {
   const token = cookieToken(request.headers, isLocal(request));
   if (token) await db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').bind(digest(token)).run();
+  return clearSessionCookie(request);
+}
+
+export function clearSessionCookie(request: Request) {
   return cookie(request, '', 0);
 }
 
