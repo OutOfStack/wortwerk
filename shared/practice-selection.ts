@@ -1,5 +1,6 @@
 import { BANKS, EXERCISES, type Bank, type PracticeEntry } from './practice.ts';
 import { LOG_DAYS, entriesBetween, type LogEntry } from './answer-log.ts';
+import { recallLabel } from './recall.ts';
 import { READING_ARTICLES, READING_FORMS, READING_NAMES } from '../public/reading-forms.js';
 
 export function practicePool(bank: Bank, level?: string, topic?: string) {
@@ -16,7 +17,7 @@ export function practiceResults(log?: readonly LogEntry[]) {
   const counts = new Map<string, { correct: number; answered: number }>();
   for (const [,,, id, ok] of practiceEntries(log)) {
     if (typeof id !== 'string') continue;
-    const type = EXERCISES.get(id)?.type;
+    const type = EXERCISES.get(id)?.type ?? recallLabel(id);
     if (!type) continue;
     const score = counts.get(type) || { correct: 0, answered: 0 };
     score.correct += ok;

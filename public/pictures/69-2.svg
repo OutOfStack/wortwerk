@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="129" cy="166" rx="99" ry="10" fill="#d9d5bd" stroke="none"/>
+  <rect x="55" y="149" width="14" height="20" rx="3" fill="#506e67"/>
+  <rect x="136" y="149" width="14" height="20" rx="3" fill="#506e67"/>
+  <path d="M42 43q0-12 7-16l19-9h80q9 0 9 11v132H42Z" fill="#b0c9c1"/>
+  <rect x="46" y="27" width="112" height="136" rx="6" fill="#fffdf4"/>
+  <rect x="54" y="34" width="96" height="121" rx="3" fill="#388e88"/>
+  <rect x="57" y="36" width="90" height="30" rx="3" fill="#c4e6df"/>
+  <rect x="89" y="56" width="25" height="5" rx="2" fill="#7c9a92"/>
+  <path d="M63 99V80l7-9h15l6 9v19Z" fill="#fffdf4" stroke-width="2"/>
+  <path d="M64 81h26v12H64Z" fill="#89ccc5" stroke="none"/>
+  <path d="M70 72h14" stroke="#de5941"/>
+  <path d="M100 84h40q0 15-12 15h-16q-12 0-12-15Z" fill="#f4b740" stroke-width="2"/>
+  <path d="M104 90h32" stroke="#fff3cc" stroke-width="2"/>
+  <rect x="55" y="99" width="94" height="6" rx="2" fill="#e4eee6" stroke-width="2"/>
+  <path d="M60 129q-4-11 5-12-3-11 9-9 10 0 9 10 5-7 12-1l4 14Z" fill="#89ccc5" stroke-width="2"/>
+  <circle cx="113" cy="121" r="10" fill="#de5941" stroke-width="2"/>
+  <circle cx="134" cy="122" r="10" fill="#da8736" stroke-width="2"/>
+  <path d="M110 109l4 4 5-4" stroke-width="2"/>
+  <rect x="57" y="127" width="90" height="25" rx="2" fill="#c4e6df" stroke-width="2"/>
+  <path d="M94 133h17" stroke="#7c9a92"/>
+  <path d="M156 25l57 11q6 1 6 7v117q0 8-7 7l-56-6Z" fill="#b0c9c1"/>
+  <path d="M156 25 207 38v132l-51-9Z" fill="#fffdf4"/>
+  <path d="M162 37l39 10v112l-39-7Z" fill="#c4e6df" stroke-width="2"/>
+  <path d="M167 130v-22l4-6v-8h8v8l4 8v24Z" fill="#de5941" stroke-width="2"/>
+  <path d="M186 135v-15l3-6v-10h7v10l3 6v18Z" fill="#f4b740" stroke-width="2"/>
+  <g id="egg">
+  <ellipse cx="170" cy="62" rx="5" ry="6" fill="#fff3cc" stroke-width="2"/>
+  </g>
+  <use href="#egg" x="11" y="2"/>
+  <use href="#egg" x="22" y="4"/>
+  <g id="pocket">
+  <path d="M160 65l41 8v14l-41-8Z" fill="#89ccc5" stroke-width="2"/>
+  </g>
+  <use href="#pocket" x="0" y="66"/>
+</svg>

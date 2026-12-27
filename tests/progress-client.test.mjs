@@ -263,7 +263,7 @@ function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {},
     UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence, LESSONS,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
     localStorage: { get length() { return storage.size; }, key: i => [...storage.keys()][i], getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
-    window: { addEventListener() {}, ...windowExtras }, location: { assign() {} },
+    window: { addEventListener() {}, Audio: recordingPlayer().Audio, ...windowExtras }, location: { assign() {} },
   });
   vm.runInContext(`const WORDS=${JSON.stringify(WORDS)};\n${source}`, context);
   return { evaluate: code => vm.runInContext(code, context), elements, storage };
@@ -881,11 +881,11 @@ test('typed answers earn 2 XP, chosen answers 1, and mistakes or double submissi
   assert.equal(app.evaluate('state.xp'), 3, 'letter building counts as choosing');
   app.evaluate("session={type:'words',pool:[WORDS[2]],items:[WORDS[2]],index:0,roundCorrect:0,current:{kind:'choice',answer:'cheese',word:WORDS[2]}};answer('cheese')");
   assert.equal(app.evaluate('state.xp'), 4);
-  app.evaluate("session={type:'grammar',rule:RULES[0],items:RULES[0].qs,index:0,roundCorrect:0,current:{answer:'bin',kind:'choice'}};answer('bin');answer('bin')");
+  app.evaluate("startRule('sein');answer('bin');answer('bin')");
   assert.equal(app.evaluate('state.xp'), 5, 'chosen grammar');
   app.evaluate("session.locked=false;answer('bist')");
   assert.equal(app.evaluate('state.xp'), 5);
-  app.evaluate("session.locked=false;session.current={answer:'bin',kind:'type',prompt:'Ich ___ müde.'};answer('BIN')");
+  app.evaluate("session.locked=false;session.current.kind='type';answer('BIN')");
   assert.equal(app.evaluate('state.xp'), 7, 'typed grammar');
   app.evaluate('finishSession()');
   assert.match(app.elements.get('#content').innerHTML, /right first time this set · \+3 XP\./);
@@ -1185,8 +1185,8 @@ test('vocabulary overview shows a single-colour icon for every topic and no word
   }
 });
 
-test('pronunciation uses a German browser voice, auto-plays answers and hides without speech support', async () => {
-  const silent = boot(async () => response({ user: null }));
+test('pronunciation uses a German browser voice, auto-plays answers and hides without audio support', async () => {
+  const silent = boot(async () => response({ user: null }), empty(), { Audio: undefined });
   await settle();
   silent.evaluate("session={type:'words',current:{kind:'type',answer:'Käse',word:{de:'der Käse',en:'cheese'}}}");
   assert.doesNotMatch(silent.evaluate('answerFeedback(true)'), /data-speak/);
@@ -1838,13 +1838,317 @@ test('Today shows the best full lesson score across resumes and reloads, excludi
   assert.match(reloaded.elements.get('#content').innerHTML, /New neighbours[^]*?✓ Completed · 3\/3/);
 });
 
-test('café recordings replay slowly, stop on exit and resume at the next question with mistakes to retry', async () => {
+async function recallGuest(extras = {}, storage) {
+  const app = boot(async () => response({ user: null }), empty(), extras, {}, { storage });
+  await settle();
+  // Keep the example decks in catalogue order without fixing random answer-log IDs.
+  app.evaluate('shuffle=values=>[...values]');
+  return app;
+}
+
+const assessmentSnapshot = app => app.evaluate('JSON.stringify([state.wordMastery,state.wordCorrectCounts,state.wordCards,state.grammarProgress,state.grammarReviews,state.practice])');
+const submitRecall = (app, value = app.evaluate('session.current.answer')) => {
+  app.evaluate(`answer(${JSON.stringify(value)})`);
+  app.elements.get('#next').onclick();
+};
+
+test('every picture has four distinct choices including the target, then a different view for typing', async () => {
+  const app = await recallGuest();
+  app.evaluate("startRecall('pictures')");
+  for (const id of learning.PICTURES.flat()) {
+    const target = WORDS.find(w => w.id === id).de;
+    app.evaluate(`session.items=[{id:'pic-${id}-pick'}];renderCurrent()`);
+    const html = () => app.elements.get('#content').innerHTML;
+    const options = [...html().matchAll(/data-answer="([^"]+)"/g)].map(match => match[1]);
+    assert.equal(options.length, 4, target);
+    assert.equal(new Set(options).size, 4, target);
+    assert.ok(options.includes(target), target);
+    assert.ok(html().includes('/pictures/' + id + '-1.svg'));
+    app.evaluate(`session.items=[{id:'pic-${id}-type'}];renderCurrent()`);
+    assert.ok(html().includes('/pictures/' + id + '-2.svg'));
+    assert.equal(app.evaluate('session.current.answer'), target);
+  }
+});
+
+test('picture practice retains the cue on reload, changes the view for recall and retries only misses', async () => {
+  const started = await recallGuest();
+  const before = assessmentSnapshot(started);
+  started.evaluate("startRecall('pictures')");
+  assert.match(started.elements.get('#content').innerHTML, /pictures\/0-1\.svg/);
+  started.elements.get('#asText').onclick();
+  assert.equal(started.elements.get('#pictureCue img').hidden, true);
+  assert.equal(started.evaluate('state.answered'), 0);
+  const app = await recallGuest({}, started.storage);
+  app.elements.get('#resumeRound').onclick();
+  assert.match(app.elements.get('#content').innerHTML, /pictures\/0-1\.svg" hidden.*lang="en">apple</);
+  app.elements.get('#asText').onclick();
+  assert.equal(app.evaluate('session.index'), 0);
+  submitRecall(app, 'der Apfel');
+  submitRecall(app);
+  assert.match(app.elements.get('#content').innerHTML, /___ Apfel/);
+  submitRecall(app, 'der');
+  submitRecall(app);
+  assert.equal(app.evaluate('session.current.kind'), 'letters');
+  assert.equal(app.evaluate('session.current.opts.join("")'), 'Apfel');
+  submitRecall(app, 'Apfel');
+  submitRecall(app);
+  assert.match(app.elements.get('#content').innerHTML, /pictures\/0-2\.svg/);
+  app.evaluate("answer('die Apfel');answer('der Apfel')");
+  assert.equal(app.evaluate('state.xp'), 6, 'a wrong article stays wrong after a duplicate submission');
+  app.elements.get('#next').onclick();
+  submitRecall(app, 'Birne');
+  assert.match(app.elements.get('#content').innerHTML, /7 of 8 answers right first time · \+8 XP/);
+  const summary = app.evaluate('practiceSummary()');
+  assert.match(summary, /Picture vocabulary.*7 of 8 right/);
+  app.elements.get('#retryMistakes').onclick();
+  assert.equal(app.evaluate('session.items.length'), 1);
+  assert.match(app.elements.get('#content').innerHTML, /pictures\/0-2\.svg/);
+  submitRecall(app, 'Apfel');
+  assert.equal(app.evaluate('state.answerLog.at(-1)[3]'), 'retry');
+  assert.equal(app.evaluate('practiceSummary()'), summary);
+  assert.equal(app.evaluate('state.xp'), 10);
+  assert.equal(app.evaluate('state.answered'), 9);
+  assert.equal(assessmentSnapshot(app), before);
+});
+
+test('free clues survive resume, accept synonyms and count only one typed answer', async () => {
+  const app = await recallGuest();
+  app.evaluate("startRecall('clues')");
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /Ich gebe Milch/);
+  app.elements.get('#nextClue').onclick();
+  assert.equal(app.elements.get('#prompt').children.at(-1).textContent, 'Ich gebe Milch.');
+  app.evaluate('exitSession();resumeSession()');
+  assert.match(app.elements.get('#content').innerHTML, /Ich gebe Milch.*2 of 3 clues/s);
+  app.elements.get('#nextClue').onclick();
+  assert.equal(app.elements.get('#nextClue').disabled, true);
+  assert.equal(app.evaluate('state.answered'), 0);
+  app.evaluate("answer('Kuh');answer('Kuh')");
+  assert.match(app.elements.get('#feedback').innerHTML, /3 clues used/);
+  app.elements.get('#next').onclick();
+  submitRecall(app);
+  app.evaluate("answer('der Hausschluessel')");
+  assert.match(app.elements.get('#feedback').innerHTML, /Richtig!.*1 clue used/);
+  assert.equal(app.evaluate('state.answerLog.at(-1)[3]'), 'clue-schluessel');
+  assert.equal(app.evaluate('state.xp'), 6);
+  assert.equal(app.evaluate('state.answered'), 3);
+});
+
+test('compound spelling withholds the article until the second answer', async () => {
+  const app = await recallGuest();
+  app.evaluate("startRecall('compounds')");
+  assert.match(app.elements.get('#content').innerHTML, /Sonne \+ Brille/);
+  app.evaluate("answer('Sonnenbrille')");
+  const feedback = app.elements.get('#feedback').innerHTML;
+  assert.match(feedback, /Richtig!.*Sonnenbrille/);
+  assert.doesNotMatch(feedback, /\bdie\b|g-die|last noun/);
+  app.elements.get('#next').onclick();
+  assert.match(app.elements.get('#content').innerHTML, /___ Sonnenbrille/);
+  app.evaluate("answer('die')");
+  assert.match(app.elements.get('#feedback').innerHTML, /linking -n-.*die Brille/);
+  assert.equal(app.evaluate('state.answerLog.map(e=>e[3]).join()'), 'join-sonnenbrille,join-sonnenbrille-article');
+  assert.equal(app.evaluate('state.xp'), 2);
+});
+
+test('personal challenges use actual vocabulary misses and practised nouns without advancing ladders', async () => {
+  const app = await recallGuest();
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /Personal challenges/);
+  app.evaluate("startWordRound(WORDS.filter(w=>w.pos==='noun'&&w.nounForm!=='plural').slice(0,10),WORDS)");
+  for (let i = 0; i < 10; i++) submitRecall(app, i < 5 ? 'xyz' : undefined);
+  app.evaluate("go('today')");
+  assert.match(app.elements.get('#content').innerHTML, /Revisit five missed words.*Recall ten articles/);
+  const before = assessmentSnapshot(app);
+  const expected = app.evaluate('state.answerLog.slice(0,5).map(e=>e[3]).sort().join()');
+  app.evaluate("startRecall('missed')");
+  assert.equal(app.evaluate("session.items.map(ref=>ref.id.split(':')[1]).sort().join()"), expected);
+  for (let i = 0; i < 5; i++) submitRecall(app);
+  app.elements.get('#done').onclick();
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /Revisit five missed words/);
+  app.evaluate("startRecall('articles')");
+  assert.equal(app.evaluate('session.items.length'), 10);
+  for (let i = 0; i < 10; i++) submitRecall(app);
+  assert.equal(app.evaluate('session.roundCorrect'), 10);
+  assert.equal(assessmentSnapshot(app), before);
+});
+
+test('the grammar challenge replays three exact missed questions without touching topic scores', async () => {
+  const app = await recallGuest();
+  app.evaluate("startRule('sein')");
+  const prompts = [];
+  for (let i = 0; i < 3; i++) {
+    prompts.push(app.evaluate('session.current.prompt'));
+    submitRecall(app, 'wrong');
+  }
+  assert.equal(app.evaluate("state.answerLog.map(e=>e.slice(2).join(':')).join()"), 'g:sein:0:1,g:sein:0:2,g:sein:0:3');
+  app.evaluate("go('today')");
+  assert.match(app.elements.get('#content').innerHTML, /Correct three grammar mistakes/);
+  const before = assessmentSnapshot(app);
+  app.evaluate("startRecall('fixes')");
+  for (const prompt of prompts.reverse()) {
+    assert.equal(app.evaluate('session.current.prompt'), prompt);
+    submitRecall(app);
+  }
+  assert.match(app.elements.get('#content').innerHTML, /3 grammar mistakes corrected out of three/);
+  assert.equal(app.evaluate('state.xp'), 3);
+  assert.equal(assessmentSnapshot(app), before);
+  app.elements.get('#done').onclick();
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /Correct three grammar mistakes/);
+});
+
+function recordingPlayer() {
   const played = [];
   class Audio {
     constructor(url) { this.url = url; }
-    async play() { played.push(this); }
+    async play() { played.push(this); this.onplaying(); }
     pause() { this.paused = true; }
   }
+  return { Audio, played };
+}
+
+test('articles and picture nouns stay silent until a German voice is available', async () => {
+  const { Audio, played } = recordingPlayer();
+  const { extras, spoken } = voice();
+  const voices = [];
+  extras.speechSynthesis.getVoices = () => voices;
+  const app = await recallGuest({ ...extras, Audio });
+  app.evaluate("speak('die Milch');autoSpeak('die Kartoffel');speak('die')");
+  voices.push({ lang: 'en-US', name: 'English' });
+  app.evaluate("loadVoices();autoSpeak('die Milch');speak('die Kartoffel');speak('die')");
+  assert.equal(spoken.length, 0);
+  assert.equal(app.elements.get('#soundBtn').hidden, true);
+  voices.push({ lang: 'de-DE', name: 'Deutsch' });
+  app.evaluate("loadVoices();autoSpeak('die Kartoffel');state.sound=false;autoSpeak('die Milch');speak('die')");
+  assert.equal(app.elements.get('#soundBtn').hidden, false);
+  assert.deepEqual(spoken.map(u => [u.text, u.voice.name]), [['die Kartoffel', 'Deutsch'], ['die', 'Deutsch']]);
+  assert.equal(played.length, 0);
+});
+
+test('every vocabulary entry and standalone article uses German TTS without loading clips', async () => {
+  const { Audio, played } = recordingPlayer();
+  const { extras, spoken } = voice();
+  const app = await recallGuest({ ...extras, Audio });
+  app.evaluate("for(const word of WORDS)autoSpeak(word.de);for(const article of ['der','die','das'])speak(article)");
+  assert.deepEqual(spoken.map(u => u.text), [...WORDS.map(w => w.de), 'der', 'die', 'das']);
+  assert.ok(spoken.every(u => u.voice.lang === 'de-DE' && u.lang === 'de-DE'));
+  assert.equal(played.length, 0);
+});
+
+test('sound contrasts replay slowly and text alternatives stay separate on resume and in results', async () => {
+  const { Audio, played } = recordingPlayer();
+  const app = await recallGuest({ Audio });
+  app.evaluate("startRecall('sounds')");
+  assert.equal(played[0].url, '/audio/phase2/kirche.mp3');
+  app.elements.get('#playSlow').onclick();
+  assert.equal(played[0].paused, true);
+  assert.equal(played[1].playbackRate, 0.75);
+  submitRecall(app, 'Kirche');
+  assert.match(app.elements.get('#feedback').innerHTML, /Kirche.*church.*Kirsche.*cherry/);
+  app.elements.get('#readInstead').onclick();
+  assert.equal(played.at(-1).paused, true);
+  app.evaluate('exitSession();resumeSession()');
+  assert.match(app.elements.get('#content').innerHTML, /Text practice.*city/);
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /id="playAudio"/);
+  submitRecall(app, 'Stadt');
+  assert.equal(app.evaluate("state.answerLog.map(e=>e[3]).join()"), 'sound-kirche,meaning-stadt');
+  assert.match(app.evaluate('practiceSummary()'), /Sound contrasts.*1 of 1 right.*Sound contrasts · text.*1 of 1 right/);
+});
+
+test('the listening challenge requires recent audio practice and six attempts by ear', async () => {
+  const { Audio } = recordingPlayer();
+  const app = await recallGuest({ Audio });
+  app.evaluate("startExtra('cafe')");
+  app.elements.get('#readInstead').onclick();
+  submitRecall(app);
+  app.evaluate('exitSession()');
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /Finish a listening round/);
+  app.evaluate('resumeSession()');
+  submitRecall(app);
+  app.evaluate('exitSession()');
+  assert.match(app.elements.get('#content').innerHTML, /Finish a listening round/);
+  app.evaluate("startRecall('listening')");
+  app.elements.get('#readInstead').onclick();
+  for (let i = 0; i < 6; i++) submitRecall(app);
+  assert.match(app.elements.get('#content').innerHTML, /Transcript used/);
+  app.elements.get('#again').onclick();
+  for (let i = 0; i < 6; i++) submitRecall(app);
+  assert.match(app.elements.get('#content').innerHTML, /Listening challenge complete/);
+  assert.equal(app.evaluate('state.lessonBest.cafe'), undefined);
+});
+
+test('a short retry cannot restart a three-question goal with just one item', async () => {
+  const app = await recallGuest();
+  app.evaluate("startRule('sein')");
+  for (let i = 0; i < 3; i++) submitRecall(app, 'wrong');
+  app.evaluate("startRecall('fixes')");
+  submitRecall(app, 'wrong');
+  submitRecall(app);
+  submitRecall(app);
+  app.elements.get('#retryMistakes').onclick();
+  submitRecall(app);
+  assert.equal(app.elements.get('#again').hidden, true);
+  app.evaluate("startRecall('fixes')");
+  assert.equal(app.evaluate('session'), null);
+});
+
+test('unheard prompts cannot count as listening, even via shortcuts or a blocked autoplay', async () => {
+  class BlockedAudio {
+    async play() { throw Object.assign(new Error(), { name: 'NotAllowedError' }); }
+    pause() {}
+  }
+  for (const Audio of [undefined, BlockedAudio]) {
+    const app = await recallGuest({ Audio });
+    for (const start of ["startExtra('cafe')", "startRecall('sounds')"]) {
+      app.evaluate(start);
+      await settle();
+      app.evaluate('answer(session.current.answer)');
+      assert.equal(app.evaluate('session.roundAnswered'), 0);
+      app.elements.get('#readInstead').onclick();
+      submitRecall(app);
+    }
+    assert.equal(app.evaluate('state.answerLog.map(e=>e[3]).join()'), 'read:listen-01,meaning-kirche');
+    app.evaluate('exitSession()');
+    assert.doesNotMatch(app.elements.get('#content').innerHTML, /Finish a listening round/);
+  }
+  const { extras, spoken } = voice();
+  const app = await recallGuest({ ...extras, Audio: undefined });
+  app.evaluate("startRecall('sounds');answer('Kirche')");
+  assert.equal(app.evaluate('state.answered'), 0);
+  spoken.at(-1).onstart();
+  submitRecall(app, 'Kirche');
+  assert.equal(app.evaluate('state.answerLog[0][3]'), 'sound-kirche');
+});
+
+test('existing and newly claimed pages request offline media from the classic worker', async () => {
+  const messages = [], registrations = [], events = {};
+  const serviceWorker = {
+    controller: { postMessage: message => messages.push(message) },
+    addEventListener(name, fn) { events[name] = fn; },
+    async register(...args) { registrations.push(args); },
+  };
+  const app = await recallGuest({ navigator: { serviceWorker } });
+  assert.deepEqual(registrations, [['/sw.js']]);
+  assert.equal(messages[0].shell.length, 0);
+  assert.equal(messages[0].media.filter(path => path.startsWith('/pictures/')).length, 500);
+  app.evaluate("globalThis.performance={getEntriesByType:()=>[{name:'/app.js'}]}");
+  events.controllerchange();
+  assert.deepEqual([...messages[1].shell], ['/', '/app.js']);
+  assert.deepEqual(messages[1].media, messages[0].media);
+});
+
+test('a missing picture affects only its own prompt and valid equivalent nouns count', async () => {
+  const app = await recallGuest();
+  app.evaluate("startRecall('pictures')");
+  app.elements.get('#pictureCue img').onerror();
+  assert.equal(app.elements.get('#pictureCue span').hidden, false);
+  assert.equal(app.elements.get('#asText').hidden, true);
+  assert.ok(!app.evaluate('savedSession().textMode'));
+  app.evaluate("session.items=[{id:'pic-118-type'},{id:'pic-119-type'}];renderCurrent()");
+  submitRecall(app, 'der Wagen');
+  submitRecall(app, 'das Rad');
+  assert.equal(app.evaluate('state.correct'), 2);
+});
+
+test('café recordings replay slowly, stop on exit and resume at the next question with mistakes to retry', async () => {
+  const { Audio, played } = recordingPlayer();
   const app = boot(async () => response({ user: null }), empty(), { Audio });
   await settle();
   app.evaluate("startExtra('cafe')");
@@ -1852,6 +2156,11 @@ test('café recordings replay slowly, stop on exit and resume at the next questi
   assert.equal(played[0].url, '/audio/cafe-1.mp3');
   assert.equal(played[0].paused, true);
   assert.equal(played[1].playbackRate, 0.75);
+  app.elements.get('#otherVoice').onclick();
+  assert.equal(played.at(-1).url, '/audio/phase2/cafe-1.mp3');
+  app.evaluate('exitSession();resumeSession()');
+  assert.equal(played.at(-1).url, '/audio/phase2/cafe-1.mp3');
+  assert.equal(app.evaluate('state.answered'), 0);
   app.elements.get('#readInstead').onclick();
   assert.ok(app.elements.get('#audioStatus').innerHTML.includes(LESSONS.cafe.items[0].de));
   app.evaluate("answer('Coffee');exitSession();resumeSession()");

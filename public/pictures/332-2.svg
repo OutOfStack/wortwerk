@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z" fill="#f2eddb" stroke="none"/>
+  <ellipse cx="130" cy="156" rx="88" ry="10" fill="#d9d5bd" stroke="none"/>
+  <path d="M90 55C20 20 9 118 94 130V111C39 106 38 55 90 71Z" fill="#c63b2e"/>
+  <path d="M49 85Q46 56 74 60" stroke="#ff9477" stroke-width="4"/>
+  <path d="M80 42Q82 117 86 141C91 165 192 165 197 141Q201 111 203 42Z" fill="#da4e39"/>
+  <path d="M171 50Q188 126 165 146Q150 156 99 149Q160 170 195 140L201 46Z" fill="#ac3328" stroke="none"/>
+  <ellipse cx="141.5" cy="42" rx="61.5" ry="18" fill="#fffbec"/>
+  <ellipse cx="141.5" cy="42" rx="53" ry="12" fill="#b3c0ae" stroke="#24382c" stroke-width="2"/>
+  <path d="M94 46Q137 39 187 46Q148 59 94 46Z" fill="#f2eada" stroke="none"/>
+  <g transform="translate(142 103) rotate(12) scale(1.19)">
+    <g transform="translate(0 0)">
+      <g transform="rotate(0)">
+        <ellipse cx="0" cy="-14" rx="6" ry="11" fill="#fffbec" stroke="none"/>
+      </g>
+      <g transform="rotate(60)">
+        <ellipse cx="0" cy="-14" rx="6" ry="11" fill="#fffbec" stroke="none"/>
+      </g>
+      <g transform="rotate(120)">
+        <ellipse cx="0" cy="-14" rx="6" ry="11" fill="#fffbec" stroke="none"/>
+      </g>
+      <g transform="rotate(180)">
+        <ellipse cx="0" cy="-14" rx="6" ry="11" fill="#fffbec" stroke="none"/>
+      </g>
+      <g transform="rotate(240)">
+        <ellipse cx="0" cy="-14" rx="6" ry="11" fill="#fffbec" stroke="none"/>
+      </g>
+      <g transform="rotate(300)">
+        <ellipse cx="0" cy="-14" rx="6" ry="11" fill="#fffbec" stroke="none"/>
+      </g>
+      <circle cx="0" cy="0" r="9" fill="#efae34" stroke="#a4522b" stroke-width="2"/>
+    </g>
+  </g>
+  <path d="M96 68L98 113M99 123L100 130" stroke="#ffb695" stroke-width="6"/>
+  <path d="M107 143Q140 151 178 143" stroke="#e68751" stroke-width="3"/>
+</svg>

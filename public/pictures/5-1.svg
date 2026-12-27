@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="128" cy="150" rx="109" ry="15" fill="#d9d5bd" stroke="none"/>
+  <path fill="#d3a264" d="M22 112C12 77 37 61 54 57Q68 54 81 44C99 31 130 27 151 42C174 58 186 91 169 111Q157 126 136 128C104 132 90 151 58 147C40 145 26 132 22 112Z"/>
+  <path fill="#a8673b" stroke="none" d="M24 113Q37 140 74 129C103 119 117 103 141 104Q171 103 174 78Q183 117 139 126C106 130 91 149 58 145Q33 142 24 113Z"/>
+  <path fill="#e2b974" stroke="none" d="M29 97Q33 70 58 65Q74 61 87 50Q113 33 136 44C146 52 119 51 98 68C78 85 43 76 29 97Z"/>
+  <g id="eye">
+    <path d="M40 107q2-9 12-6-4 7-12 6Z" fill="#81472a" stroke="#984f2b" stroke-width="2"/>
+    <path d="m44 110 7-3" stroke="#edc485" stroke-width="2"/>
+  </g>
+  <use href="#eye" x="30" y="-33"/>
+  <use href="#eye" x="75" y="-49"/>
+  <use href="#eye" transform="translate(48 -1) rotate(-35 45 104)"/>
+  <use href="#eye" transform="translate(104 -23) rotate(-60 45 104)"/>
+  <use href="#eye" transform="translate(20 18) rotate(25 45 104)"/>
+  <path d="M34 94h.3m22-12h.3m4 26h.3m10-5h.3m3-15h.3m28-21h.3m7 12h.3m17-9h.3m5 21h.3m6-12h.3m17-20h.3M47 125h.3m35-6h.3m-22-26h.3m30-30h.3m18 24h.3" stroke="#92562f"/>
+  <g id="slice" transform="translate(148 114) rotate(-22)">
+    <path d="M-55 0v11c0 20 24 32 54 32s56-13 56-32V0Z" fill="#af6c3e"/>
+    <path d="M-55 0C-55-21-26-33 0-33S55-21 55 0C55 18 31 32 0 32S-55 20-55 0Z" fill="#ce9151"/>
+    <path d="M-50 0C-50-17-24-29 0-29S50-17 50 0C50 16 26 28 0 28S-50 17-50 0Z" stroke="none" fill="#fae6a2"/>
+    <path d="M-37-8Q-28-18-9-20" stroke="#fff4c9" stroke-width="5"/>
+  </g>
+  <use href="#slice" x="35" y="26"/>
+</svg>

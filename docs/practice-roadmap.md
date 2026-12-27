@@ -1,6 +1,6 @@
 # Exercises, missions and learning about Germany
 
-**Implemented through 1C**, including the first 1B batch. Independent AI review is complete for personal use. A German speaker should review the exercises before wider publication. The learning outcomes below still need evaluation.
+**1B.1, 1C and Phase 2 are implemented.** [1B.2](#1b2-second-content-batch) is the next planned content expansion. A German speaker should review the exercises before wider publication. The learning outcomes below still need evaluation.
 
 ## Roadmap at a glance
 
@@ -11,8 +11,9 @@
 | [G2. Explain the decision](#g2-explain-the-decision) | Give each topic a short decision guide and contrasting examples | Learners can explain which clue decides a new example. |
 | [G3. Improve retry hints](#g3-improve-retry-hints) | Point to a useful clue after a first miss | Learners can correct the mistake without seeing the answer. |
 | [G4. Check the full bank](#g4-check-the-full-bank) | Test the hints, examples and scoring before 1B | Every exercise has appropriate guidance, including prompts without gaps. |
-| [1B. Content expansion](#phase-1b-content-expansion) | Grow to 50 listening questions, 100 sentence exercises and 20 readings | Learners understand a fresh example a week later. |
+| [1B.1. First content batch](#phase-1b-content-expansion) | Grow to 50 listening questions, 100 sentence exercises and 20 readings | Learners understand a fresh example a week later. |
 | [1C. Exercise selection](#phase-1c-exercise-selection) | Build short rounds by level, topic and recent mistakes | Learners improve on fresh questions without seeing the same few items repeatedly. |
+| [1B.2. Second content batch](#1b2-second-content-batch) | Reach 100 listening questions, 250 sentence exercises and 40 readings | Learners can apply what they practised to unfamiliar questions a week later. |
 | [2. Recognise and recall](#phase-2-recognise-and-recall) | Pictures, word games and sound contrasts | Learners can name an object in a different picture or follow a different speaker. |
 | [3. Complete a mission](#phase-3-complete-a-mission) | Take a café order and fill a tray | Learners can complete a changed order without opening a hint. |
 | [4. Explore and revisit](#phase-4-explore-and-revisit) | A city collection, postcards and a personal weekly challenge | Learners voluntarily revisit material and improve on unfamiliar questions. |
@@ -74,18 +75,17 @@ For each release, try a correction and a second miss with the keyboard on deskto
 
 ### Phase 1B. Content expansion
 
-**First milestone implemented.** The counts are **cumulative**, including the pilot. Count each paragraph as one exercise and each reading as one text, regardless of how many gaps or follow-up questions it contains.
+**1B.1 is implemented.** The counts are **cumulative**, including the pilot. Count each paragraph as one exercise and each reading as one text, regardless of how many gaps or follow-up questions it contains.
 
-| Content | 1A pilot | First 1B milestone | Longer-term target |
-| --- | ---: | ---: | ---: |
-| Listening questions | 6 | 50 | 300 |
-| Sentence exercises in total | 9 | 100 | 850 |
-| Everyday readings | 1 | 10 | 60 |
-| Germany and the German-speaking world | 3 | 10 | 60 |
+| Content | 1A pilot | 1B.1 implemented | 1B.2 planned | Longer-term target |
+| --- | ---: | ---: | ---: | ---: |
+| Listening questions | 6 | 50 | 100 | 300 |
+| Sentence exercises | 9 | 100 | 250 | 850 |
+| Readings | 4 | 20 | 40 | 120 |
 
 The first batch adds [44 listening questions](../public/practice-listening.js), [91 sentence exercises](../public/practice-sentences.js) and [16 readings](../public/practice-readings.js). The new recordings use the pilot voice. Independent AI reviewers checked all 50 recordings against the scripts, reviewed the 100 sentence exercises and checked the 20 readings and their 60 questions. The resulting edits included stronger distractors for spoken questions, alternative rewrites and clearer reading evidence. The [bank tests](../tests/practice.test.mjs) check IDs, recordings, choices, translations and evidence.
 
-| Sentence exercise | 1A pilot | First 1B milestone | Longer-term target |
+| Sentence exercise | 1A pilot | 1B.1 implemented | Longer-term target |
 | --- | ---: | ---: | ---: |
 | Choose a word by meaning | 2 | 35 | 300 |
 | Complete a paragraph with several gaps | 1 | 12 | 100 |
@@ -94,9 +94,13 @@ The first batch adds [44 listening questions](../public/practice-listening.js), 
 
 **Listening.** Aim for 20 everyday situations with 15 recordings each. Start with the café, shopping, transport and appointments. Vary the speakers’ requests, quantities, prices and times so that a familiar situation still requires careful listening. Generate clips in batches with OpenAI Sound during development. Reuse the saved German voice for continuity, then introduce additional speakers. Listen to each clip alongside its transcript before publishing it locally. Keep replay, slow playback, device voice fallback and the labelled reading alternative.
 
-**Readings.** Balance everyday stories with geography and federal states, history and reunification, traditions and holidays, regional food, daily life and etiquette, people and inventions, education and work, German-speaking countries, dialects and regional vocabulary, and surprising local facts. Pair each text with comprehension questions, vocabulary help and a short response. Link factual claims to checked sources. See [Learning about Germany](#learning-about-germany) for examples.
+**Readings.** The pilot included one everyday story and three cultural texts. 1B.1 has 10 of each, with a longer-term goal of 60 of each. Balance everyday stories with geography and federal states, history and reunification, traditions and holidays, regional food, daily life and etiquette, people and inventions, education and work, German-speaking countries, dialects and regional vocabulary, and surprising local facts. Pair each text with comprehension questions, vocabulary help and a short response. Link factual claims to checked sources. See [Learning about Germany](#learning-about-germany) for examples.
 
 **Before publishing a batch.** Keep separate, curated banks by format with stable item IDs, level and topic. Reuse the existing UI and grading rules. Store the content and audio with the app so practice needs no live generation service. Automate checks for duplicate IDs, missing recordings, duplicate choices, missing translations and evidence absent from the passage. Review the German for natural phrasing, level, ambiguous answers and valid alternatives. Try a complete round on both phone and desktop.
+
+#### 1B.2. Second content batch
+
+**Planned.** After evaluating 1B.1 and [1C](#phase-1c-exercise-selection) on unseen questions a week later, add **50 listening questions, 150 sentence exercises and 20 readings**. This brings the totals to **100 listening questions, 250 sentence exercises and 40 readings**.
 
 ### Phase 1C. Exercise selection
 
@@ -107,7 +111,7 @@ The first batch adds [44 listening questions](../public/practice-listening.js), 
 3. Avoid recently completed items. If the pool is small, reuse the oldest eligible items or offer a shorter round. Preserve the chosen items and order on resume.
 4. Introduce harder prompts gradually as first-attempt accuracy improves. Show correct and attempted counts by exercise type. Keep listening separate from reading and first attempts separate from retries.
 
-The [v6 answer log](progress.md#grammar-and-short-lessons) preserves older history and identifies new questions for guests and signed-in accounts. Optional practice stays separate from FSRS and grammar assessment. Compare performance on unseen items after a week before expanding to the full 1B targets.
+The [v6 answer log](progress.md#grammar-and-short-lessons) preserves older history and identifies new questions for guests and signed-in accounts. Optional practice stays separate from FSRS and grammar assessment. Compare performance on unseen items after a week before starting [1B.2](#1b2-second-content-batch).
 
 ## Phase 1 exercise examples
 
@@ -178,13 +182,17 @@ Use an institutional or local source for each factual reading, record when it wa
 
 ## Phase 2. Recognise and recall
 
+**Implemented.** [Today → Recognise and recall](practice.md#recognise-and-recall) has 250 picture nouns with two views each, five recorded sound pairs, 16 clue puzzles and 16 compounds. [Personal challenges](../shared/recall.ts) use the last 14 days of actual answers. The six café prompts have two takes apiece across three voices. See the [audio review](phase2-audio.md) for transcripts and production notes.
+
+Check whether learners recognise the second image without a text prompt and understand a familiar request from a different speaker.
+
 - **Prerecorded German.** Record the café pilot with several speakers at natural speed. Check every clip against its transcript, confirm usage rights and keep the device voice as a fallback. Try sound contrasts such as *Kirche/Kirsche, Stadt/Staat, bieten/bitten, schon/schön* and *Ofen/offen*. Check that the selected speaker makes the intended distinction clearly.
-- **Picture vocabulary.** Show an apple and offer *der Apfel, die Birne, die Orange, die Kartoffel*. Later ask for the article, then letter building, then typed recall from a different image. Start with a handful of unambiguous objects. If useful, expand to 150–250 concrete words across food, clothing, animals, furniture, transport and household items.
+- **Picture vocabulary.** Show an apple and offer *der Apfel, die Birne, die Orange, die Kartoffel*. Later ask for the article, then letter building, then typed recall from a different image. The [picture bank](../public/picture-bank.js) covers food, clothing, animals, furniture, transport, household items and other everyday topics.
 - **Guess the word.** Reveal clues one at a time. *Ich bin ein Tier. Ich gebe Milch. Ich mache „Muh“.* The target is *die Kuh*. Allow another clue for free. Show how many clues the learner used. Consider a small early-solve bonus only where the clues support a fair answer.
 - **Compound words.** Combine *Sonne* and *Brille*, choose *Sonnenbrille* over *Sonnebrille* or *Brillensonne*, then ask for *die*. Explain the linking *-n-* in this word and how the final noun determines gender.
 - **Personal challenges.** Offer a choice based on recent practice. Revisit five missed words, finish a listening round, recall ten articles, correct three grammar mistakes or later finish a mission without a hint. Only offer goals the learner’s history can support.
 
-Use clear images that work at phone size. Provide an equivalent text activity when a visual task is inaccessible. Let learners switch without losing progress. Test a new image of the same object before commissioning a large library.
+Use clear images that work at phone size. Provide an equivalent text activity when a visual task is inaccessible. Let learners switch without losing progress. Each new or changed illustration needs an independent visual check at both sizes and an updated [review entry](picture-review.tsv).
 
 ## Phase 3. Complete a mission
 

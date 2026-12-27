@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="128" cy="152" rx="100" ry="9" fill="#d9d5bd" stroke="none"/>
+  <rect x="42" y="137" width="19" height="15" rx="3" fill="#506e67"/>
+  <rect x="195" y="137" width="19" height="15" rx="3" fill="#506e67"/>
+  <rect x="25" y="42" width="206" height="102" rx="9" fill="#fffdf4"/>
+  <rect x="32" y="49" width="139" height="88" rx="6" fill="#344f46"/>
+  <rect x="42" y="59" width="103" height="67" rx="5" fill="#506e67" stroke-width="2"/>
+  <ellipse cx="94" cy="115" rx="43" ry="6" fill="#7c9a92" stroke-width="2"/>
+  <path d="M60 97h68q-4 19-34 19T60 97Z" fill="#de5941" stroke-width="2"/>
+  <ellipse cx="94" cy="96" rx="34" ry="5" fill="#fff3cc" stroke-width="2"/>
+  <g id="steam">
+  <path d="M80 87q5-4 0-10t0-9" stroke="#fffdf4" stroke-width="2"/>
+  </g>
+  <use href="#steam" x="14"/>
+  <use href="#steam" x="28"/>
+  <rect x="152" y="63" width="12" height="60" rx="6" fill="#b0c9c1" stroke-width="2"/>
+  <path d="M156 71v40" stroke="#fffdf4" stroke-width="2"/>
+  <rect x="179" y="53" width="43" height="16" rx="3" fill="#506e67"/>
+  <path d="M188 61h14" stroke="#89ccc5"/>
+  <circle cx="213" cy="61" r="3" fill="#f4b740" stroke="none"/>
+  <circle cx="201" cy="89" r="12" fill="#7c9a92"/>
+  <path d="M201 81v7" stroke="#fffdf4"/>
+  <rect x="182" y="112" width="39" height="14" rx="4" fill="#de5941"/>
+  <path d="M187 116h26" stroke="#f2896d" stroke-width="2"/>
+</svg>

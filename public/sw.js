@@ -7,22 +7,27 @@ const FONT_FILES = 'https://fonts.gstatic.com';
 const CACHED_ORIGINS = [location.origin, 'https://fonts.googleapis.com', FONT_FILES];
 const cacheable = url => CACHED_ORIGINS.includes(url.origin) && !(url.origin === location.origin && url.pathname.startsWith('/api/'));
 
-self.addEventListener('install', event => {
-  self.skipWaiting();
-  // Media requests often fetch only a byte range. Cache each complete clip independently.
-  const clips = Array.from({ length: 50 }, (_, i) => `/audio/${i < 6 ? 'cafe' : 'listen'}-${i + 1}.mp3`);
-  event.waitUntil(caches.open(CACHE).then(cache => Promise.allSettled(clips.map(url => cache.add(url)))));
-});
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
   const { request } = event, url = new URL(request.url);
   if (request.method === 'GET' && cacheable(url)) event.respondWith(respond(event, request, url));
 });
-// app.js sends the files its first visit loaded before this worker was running.
+// Cache the first page before optional downloads. Older pages send just the URL array.
 self.addEventListener('message', event => {
-  if (!Array.isArray(event.data)) return;
-  const urls = event.data.map(value => new URL(value, location.origin)).filter(cacheable);
-  event.waitUntil(caches.open(CACHE).then(cache => Promise.all(urls.map(url => cache.add(url).catch(() => {})))));
+  const { shell, media = [] } = Array.isArray(event.data) ? { shell: event.data } : event.data || {};
+  if (!Array.isArray(shell) || !Array.isArray(media)) return;
+  const urls = paths => paths.map(path => new URL(path, location.origin)).filter(cacheable);
+  event.waitUntil(caches.open(CACHE).then(async cache => {
+    await Promise.allSettled(urls(shell).map(url => cache.add(url)));
+    if (!media.length) return;
+    const cached = new Set((await cache.keys()).map(request => request.url));
+    const pending = urls(media).filter(url => !cached.has(url.href));
+    // A slow file occupies one slot without blocking the rest of the queue.
+    await Promise.all(Array.from({ length: 8 }, async () => {
+      while (pending.length) await cache.add(pending.shift()).catch(() => {});
+    }));
+  }));
 });
 
 async function respond(event, request, url) {
@@ -34,7 +39,11 @@ async function respond(event, request, url) {
     if (response.ok && response.status !== 206) event.waitUntil(cache.put(request, response.clone()));
     return response;
   } catch (error) {
-    const hit = await cache.match(request) || (request.mode === 'navigate' && await cache.match('/'));
+    // The first visit caches URLs with cache.add(). Browser preloads can send a different
+    // Origin header on reload. Only same-origin static files have identical content across origins.
+    const asset = url.origin === location.origin && /\.(?:js|css|svg|png|mp3)$/.test(url.pathname);
+    const hit = await cache.match(request) || (asset && await cache.match(request, { ignoreVary: true }))
+      || (request.mode === 'navigate' && await cache.match('/'));
     if (hit) return hit;
     throw error;
   }

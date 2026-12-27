@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="127" cy="157" rx="83" ry="10" fill="#d9d5bd" stroke="none"/>
+  <g transform="rotate(5 128 96)">
+  <path d="M88 31h80q24 54 31 118-68 19-142 0 10-69 31-118Z" fill="#4e7e9e"/>
+  <path d="M88 31q42 4 80 0l5 15q-42 6-90 0Z" fill="#365975" stroke-width="2"/>
+  <path d="M83 47q-3 13-11 38 30-7 36-36Zm90 0q3 13 11 38-30-7-36-36Z" fill="#7daacf" stroke-width="2"/>
+  <path d="M122 47h12v110l-12-1Z" fill="#365975" stroke-width="2"/>
+  <path d="M130 53v96M65 142q64 18 126 0M74 91q29-7 38-37m33 0q6 25 37 37" stroke="#ffcd82" stroke-width="2" stroke-dasharray="4 5"/>
+  <g id="button">
+  <circle cx="127" cy="40" r="4" fill="#f4b740" stroke-width="2"/>
+  </g>
+  <use href="#button" x="0" y="24"/>
+  <use href="#button" x="0" y="48"/>
+  <use href="#button" x="0" y="72"/>
+  <use href="#button" x="0" y="96"/>
+  <path d="M98 31h9v18h-9Zm51 0h9v18h-9Z" fill="#7daacf" stroke-width="2"/>
+  </g>
+</svg>

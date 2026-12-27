@@ -10,6 +10,7 @@ import { MAX_INTERVAL_DAYS } from '../shared/word-reviews';
 import { UNIT_IDS } from '../public/units';
 import { LESSONS } from '../public/practice';
 import { EXERCISES } from '../shared/practice';
+import { grammarQuestion, recallLabel } from '../shared/recall';
 
 const score = z.number().int().min(0).max(100);
 const counter = z.number().int().min(0).max(1_000_000_000);
@@ -50,11 +51,11 @@ const logEntry = z.tuple([z.string().regex(LOG_ID), counter, z.enum(LOG_KINDS),
   z.union([z.number().int().min(0).max(1_000_000), z.string().min(1).max(40)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100_000)])
   .refine(([, , kind, item, , detail]) => {
     if (kind === 'w' || kind === 'c') return typeof item === 'number' && wordIds.has(String(item)) && (kind === 'c' || detail <= 6);
-    if (detail !== 0) return false;
+    if (detail !== 0) return (kind === 'g' || kind === 'r' || kind === 's') && typeof item === 'string' && !!grammarQuestion(item, detail);
     if (kind === 'd') return item === 0;
     if (typeof item !== 'string') return false;
     if (kind === 'u') return UNIT_IDS.includes(item);
-    if (kind === 'x') return EXERCISES.has(item) || ['match', 'order', 'retry', 'cafe-reading'].includes(item) || Object.hasOwn(LESSONS, item);
+    if (kind === 'x') return EXERCISES.has(item) || !!recallLabel(item) || ['match', 'order', 'retry', 'cafe-reading'].includes(item) || Object.hasOwn(LESSONS, item);
     return isRuleId(item);
   });
 const answerLog = z.array(logEntry).max(LOG_LIMIT).refine(entries => new Set(entries.map(entry => entry[0])).size === entries.length);
@@ -82,7 +83,7 @@ const progressFields = z.object({
   vocabularyVersion: z.union([z.literal(1), z.literal(2), z.literal(VOCABULARY_VERSION)]).optional(),
   knownWordIds: z.array(wordId).max(WORDS.length).refine(ids => new Set(ids).size === ids.length).optional(),
   ruleMastery: z.record(ruleId, score).optional(),
-  grammarVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(GRAMMAR_VERSION)]).optional(),
+  grammarVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(GRAMMAR_VERSION)]).optional(),
   grammarProgress: grammarProgress.optional(),
   streak: counter, sound: z.boolean(), activity: z.array(counter).length(7),
   activityLog: activityLog.optional(),
@@ -108,8 +109,8 @@ export async function progressGet(db: D1Database, request: Request) {
     const row = await db.prepare('SELECT payload, revision FROM learner_progress WHERE user_id = ?')
       .bind(user.id).first<{ payload: string; revision: number }>();
     const stored = row ? storedProgressSchema.parse(JSON.parse(row.payload)) : null;
-    // A v5 draft may still be waiting for acknowledgement of its pre-upgrade snapshot.
-    const storedHash = stored?.grammarVersion === 5 ? progressDigest(stored) : undefined;
+    // Older drafts may still be waiting for acknowledgement of their pre-upgrade snapshot.
+    const storedHash = stored && stored.grammarVersion !== GRAMMAR_VERSION ? progressDigest(stored) : undefined;
     return json({ userId: user.id, progress: stored ? upgradeProgress(stored) : null, revision: row?.revision || 0, storedHash });
   } catch (error) { return failure(error); }
 }

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="128" cy="164" rx="92" ry="9" fill="#d9d5bd" stroke="none"/>
+  <rect x="47" y="25" width="162" height="136" rx="6" fill="#506e67"/>
+  <rect x="47" y="25" width="162" height="35" rx="5" fill="#e4eee6"/>
+  <g id="dial">
+  <circle cx="70" cy="42" r="11" fill="#7c9a92"/>
+  <path d="M70 34v6" stroke="#fffdf4"/>
+  </g>
+  <use href="#dial" x="116"/>
+  <rect x="100" y="33" width="56" height="18" rx="3" fill="#344f46" stroke-width="2"/>
+  <path d="M113 42h17" stroke="#f4b740"/>
+  <circle cx="144" cy="42" r="3" fill="#de5941" stroke="none"/>
+  <rect x="53" y="63" width="150" height="92" rx="5" fill="#344f46"/>
+  <rect x="67" y="83" width="122" height="63" rx="5" fill="#8d4a2d"/>
+  <rect x="73" y="89" width="110" height="51" rx="3" fill="#da8736" stroke="none"/>
+  <path d="M74 99h108" stroke="#ffe08a"/>
+  <path d="M75 92q7 8 14 0t14 0 14 0 14 0 14 0 14 0 14 0" stroke="#de5941" stroke-width="2"/>
+  <path d="M87 128q1-21 39-21t42 21Z" fill="#e8a55c" stroke-width="2"/>
+  <path d="M111 111q-6 5-7 11m24-14q-6 5-7 11m24-9q-5 4-6 10" stroke="#fff3cc"/>
+  <path d="M79 127h97l-5 9H85Z" fill="#506e67" stroke-width="2"/>
+  <path d="M68 136h120" stroke="#b0c9c1"/>
+  <rect x="60" y="66" width="136" height="10" rx="4" fill="#b0c9c1"/>
+  <path d="M67 70h113" stroke="#fffdf4" stroke-width="2"/>
+</svg>

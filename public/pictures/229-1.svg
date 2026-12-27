@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="127" cy="166" rx="89" ry="8" fill="#d9d5bd" stroke="none"/>
+  <path d="M99 24q28 12 58 0l32 11q12 4 17 20l28 75-33 14-24-54 2 70q-54 12-102 0l2-70-24 54-33-14 28-75q5-16 17-20Z" fill="#de5941"/>
+  <path d="M27 120 59 133l-6 14-33-13Zm202 0-32 13 6 14 33-13ZM77 146q52 10 102 0v15q-52 11-102 0Z" fill="#aa3e32"/>
+  <path d="M96 25q32-8 64 0c-3 39-59 39-64 0Z" fill="#aa3e32"/>
+  <path d="M107 26q21-4 42 0c-2 24-40 24-42 0Z" fill="#f2eddb" stroke-width="2"/>
+  <path d="M78 89q0-22-12-47m112 47q0-22 12-47" stroke="#aa3e32"/>
+  <path d="M57 55l-21 58m162-58 21 58" stroke="#f2896d" stroke-width="4"/>
+  <path d="M78 77q53 6 100 0v24q-50 7-100 0Z" fill="#fff3cc" stroke="none"/>
+  <g id="knit">
+  <path d="M85 90l7-7 7 7-7 8Z" fill="#388e88" stroke="none"/>
+  </g>
+  <use href="#knit" x="18"/>
+  <use href="#knit" x="36"/>
+  <use href="#knit" x="54"/>
+  <use href="#knit" x="72"/>
+  <path d="M82 112q44 6 92 0M82 69q46 5 92 0" stroke="#f4b740"/>
+  <path d="M85 152v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M94 153v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M103 155v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M112 155v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M121 156v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M130 156v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M139 155v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M148 155v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M157 153v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M166 152v6" stroke="#de5941" stroke-width="2"/>
+  <path d="M30 127l-2 6m11-3-2 6m12-2-2 6m179-13 2 6m-11-3 2 6m-12-2 2 6" stroke="#de5941" stroke-width="2"/>
+</svg>

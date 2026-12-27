@@ -31,12 +31,12 @@ Wortwerk drills A1–A2 German vocabulary and grammar until the learner can prod
 - Grammar has 25 topics drawn from a bank of 2,698 exercises. Answers are chosen or typed, and an English translation is shown after each answer.
 - Match pairs and word order are extra practice: they earn XP but don't change topic scores.
 - XP and levels: 27 ranks named after materials (Holz → Diamant), a daily streak that forgives one missed day a week, and a chart of the last 7 days.
-- Pronunciation uses the browser's German speech voice. English prompts never get a speaker button, so listening can't give away a typed answer.
+- Vocabulary and article pronunciation uses a German device voice when available. English prompts never get a speaker button, so listening can't give away a typed answer.
 - Answer feedback, cues and translations must never reveal the answer before it is given.
 - Keyboard shortcuts: 1–9 to answer, Enter to continue, letters to type.
 - Light, dark and match-device themes.
 - The practice UI is imperative DOM code in `public/app.js`, and React is only the shell. Vocabulary and grammar rule IDs are permanent progress keys.
-- Café comprehension uses six prerecorded German clips. Other speech uses browser synthesis.
+- Comprehension uses 50 recorded German prompts. The six café prompts have alternate speakers. Five sound pairs have individual recordings. Playback can fall back to a German device voice.
 - Email verification, password reset, data export and deletion and push reminders are not implemented yet.
 
 ## Brand Commitments

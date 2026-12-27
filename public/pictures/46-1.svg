@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z" fill="#f2eddb" stroke="none"/>
+  <ellipse cx="149" cy="160" rx="91" ry="10" fill="#d9d5bd" stroke="none"/>
+  <path d="M45 42L60 148C63 166 152 166 155 148L170 42Z" fill="#cce6df"/>
+  <ellipse cx="107.5" cy="42" rx="62.5" ry="14" fill="#fffef7"/>
+  <ellipse cx="107.5" cy="42" rx="55" ry="9" fill="#def1e8" stroke="#5b8383" stroke-width="2"/>
+  <path d="M94 79L67 25L33 18L36 8L75 16L103 74Z" fill="#da4e39"/>
+  <path d="M47 11L44 19M60 14L57 22M74 20L69 25M83 36L76 39M90 50L83 53M97 64L90 67" stroke="#fffbec" stroke-width="4"/>
+  <path d="M47 43C57 60 158 60 168 43"/>
+  <path d="M56 68L67 145C69 155 144 155 148 145L159 68Z" fill="#ffb229" stroke="#c36713" stroke-width="2"/>
+  <path d="M146 71L127 141Q105 150 70 145Q107 157 147 145L158 70Z" fill="#ed8520" stroke="none"/>
+  <ellipse cx="107.5" cy="68" rx="51.5" ry="11" fill="#ffdb5c" stroke="#d37619" stroke-width="2"/>
+  <path d="M70 87L76 130M81 69L95 66M112 94L115 110" stroke="#fffef7" stroke-width="5"/>
+  <circle cx="95" cy="114" r="4" stroke="#ffe98e" stroke-width="2"/>
+  <circle cx="125" cy="94" r="4" stroke="#ffe98e" stroke-width="2"/>
+  <circle cx="103" cy="132" r="2" fill="#de801b" stroke="none"/>
+  <circle cx="134" cy="126" r="3" fill="#de801b" stroke="none"/>
+  <g transform="translate(188 128) rotate(-18)">
+    <path d="M-16-37C-53-27-43 22-13 34C26 49 49 13 40-12Q31-48-16-37Z" fill="#e77823"/>
+    <ellipse cx="6" cy="-2" rx="36" ry="37" fill="#efae34"/>
+    <ellipse cx="6" cy="-2" rx="31" ry="32" fill="#fd9525" stroke="#fffbec" stroke-width="4"/>
+    <g transform="rotate(0 6 -2)">
+      <path d="M6-2V-32" stroke="#fffbec" stroke-width="3"/>
+      <path d="M10-25L9-20" stroke="#ffd36b" stroke-width="3"/>
+    </g>
+    <g transform="rotate(45 6 -2)">
+      <path d="M6-2V-32" stroke="#fffbec" stroke-width="3"/>
+      <path d="M10-25L9-20" stroke="#ffd36b" stroke-width="3"/>
+    </g>
+    <g transform="rotate(90 6 -2)">
+      <path d="M6-2V-32" stroke="#fffbec" stroke-width="3"/>
+      <path d="M10-25L9-20" stroke="#ffd36b" stroke-width="3"/>
+    </g>
+    <g transform="rotate(135 6 -2)">
+      <path d="M6-2V-32" stroke="#fffbec" stroke-width="3"/>
+      <path d="M10-25L9-20" stroke="#ffd36b" stroke-width="3"/>
+    </g>
+    <g transform="rotate(180 6 -2)">
+      <path d="M6-2V-32" stroke="#fffbec" stroke-width="3"/>
+      <path d="M10-25L9-20" stroke="#ffd36b" stroke-width="3"/>
+    </g>
+    <g transform="rotate(225 6 -2)">
+      <path d="M6-2V-32" stroke="#fffbec" stroke-width="3"/>
+      <path d="M10-25L9-20" stroke="#ffd36b" stroke-width="3"/>
+    </g>
+    <g transform="rotate(270 6 -2)">
+      <path d="M6-2V-32" stroke="#fffbec" stroke-width="3"/>
+      <path d="M10-25L9-20" stroke="#ffd36b" stroke-width="3"/>
+    </g>
+    <g transform="rotate(315 6 -2)">
+      <path d="M6-2V-32" stroke="#fffbec" stroke-width="3"/>
+      <path d="M10-25L9-20" stroke="#ffd36b" stroke-width="3"/>
+    </g>
+    <circle cx="6" cy="-2" r="5" fill="#fffbec" stroke="none"/>
+  </g>
+</svg>

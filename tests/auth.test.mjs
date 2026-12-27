@@ -231,19 +231,31 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     const logged = { ...upgradedReviews, lessonBest: { neighbours: 3 }, answerLog: [['a1b2c3d4', 29_000_000, 'w', 0, 1, 2], ['a1b2c3d5', 29_000_001, 'g', 'sein', 0, 0],
       ['a1b2c3d6', 29_000_002, 'x', 'cafe', 1, 0], ['a1b2c3d7', 29_000_003, 'x', 'cafe-reading', 0, 0]],
       grammarReviews: {}, practice: { dictation: [5, 8, 1], 'unit:cafe': [9, 11, 1] } };
-    const oldLessons = { ...logged, grammarVersion: 5 };
-    await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify(oldLessons), a.result.user.id).run();
-    const upgradedLessons = (await call('/api/progress', undefined, a.cookie)).result;
-    assert.deepEqual(upgradedLessons.progress, logged);
-    const sent = noteSend(null, 11, oldLessons);
-    assert.equal(landed(sent, upgradedLessons), true, 'the v5 save reached D1 before the upgrade');
-    assert.equal(landed(noteSend(null, 11, { ...oldLessons, xp: oldLessons.xp + 1 }), upgradedLessons), false);
-    assert.equal(landed({ ...sent, revision: 10 }, upgradedLessons), false);
-    assert.equal((await call('/api/progress', { ...save, revision: 12, progress: oldLessons }, a.cookie)).response.status, 409);
-    logged.answerLog.push(['a1b2c3d8', 29_000_004, 'x', 'sentence-100', 1, 0], ['a1b2c3d9', 29_000_005, 'x', 'read:listen-01', 0, 0],
-      ['a1b2c3da', 29_000_006, 'x', 'market-1', 1, 0], ['a1b2c3db', 29_000_007, 'x', 'listen-50', 1, 0]);
+    for (const grammarVersion of [5, 6]) {
+      if (grammarVersion === 6) logged.answerLog.push(
+        ['a1b2c3d8', 29_000_004, 'x', 'sentence-100', 1, 0], ['a1b2c3d9', 29_000_005, 'x', 'read:listen-01', 0, 0],
+        ['a1b2c3da', 29_000_006, 'x', 'market-1', 1, 0], ['a1b2c3db', 29_000_007, 'x', 'listen-50', 1, 0]);
+      const oldLessons = { ...logged, grammarVersion };
+      await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify(oldLessons), a.result.user.id).run();
+      const upgradedLessons = (await call('/api/progress', undefined, a.cookie)).result;
+      assert.deepEqual(upgradedLessons.progress, logged);
+      const sent = noteSend(null, 11, oldLessons);
+      assert.equal(upgradedLessons.storedHash, sent.hashes[0]);
+      assert.equal(landed(sent, upgradedLessons), true, `the v${grammarVersion} save reached D1 before the upgrade`);
+      assert.equal(landed(noteSend(null, 11, { ...oldLessons, xp: oldLessons.xp + 1 }), upgradedLessons), false);
+      assert.equal(landed({ ...sent, revision: 10 }, upgradedLessons), false);
+      assert.equal((await call('/api/progress', { ...save, revision: 12, progress: oldLessons }, a.cookie)).response.status, 409);
+    }
+
+    // v7 adds the exact grammar prompt (including extra-bank questions) and recall item IDs.
+    const recall = ['pic-0-pick', 'pic-298-article', 'pic-5-build', 'pic-119-type', 'pic-1019-type', 'sound-schoen', 'meaning-schon',
+      'clue-kuh', 'join-sonnenbrille', 'join-sonnenbrille-article', 'miss:16', 'article:0', 'fix:sein:1001'];
+    logged.answerLog.push(['a1b2c3dc', 29_000_008, 'g', 'sein', 0, 32], ['a1b2c3dd', 29_000_009, 'r', 'sein', 0, 1001],
+      ['a1b2c3de', 29_000_010, 's', 'sein', 1, 1001], ...recall.map((id, i) => ['recall' + (10 + i), 29_000_011 + i, 'x', id, 1, 0]));
     assert.equal((await call('/api/progress', { ...save, revision: 12, progress: logged }, a.cookie)).response.status, 200);
-    assert.deepEqual((await call('/api/progress', undefined, a.cookie)).result.progress, logged, 'log and practice records survive a reload');
+    const current = (await call('/api/progress', undefined, a.cookie)).result;
+    assert.deepEqual(current.progress, logged, 'log and practice records survive a reload');
+    assert.equal(current.storedHash, undefined);
     for (const invalid of [
       { lessonBest: { neighbours: 4 } },
       { lessonBest: { moon: 1 } },
@@ -252,6 +264,14 @@ test('accounts, password policy, protected progress, rate limits and revocable s
       { answerLog: [['a1b2c3d4', 1, 'q', 0, 1, 0]] },
       { answerLog: [['a1b2c3d4', 1, 'w', 999999, 1, 0]] },
       { answerLog: [['a1b2c3d4', 1, 'g', 'cafe', 1, 0]] },
+      { answerLog: [['a1b2c3d4', 1, 'g', 'sein', 1, 33]] },
+      { answerLog: [['a1b2c3d4', 1, 'r', 'sein', 1, 1000]] },
+      { answerLog: [['a1b2c3d4', 1, 's', 'sein', 1, 1033]] },
+      { answerLog: [['a1b2c3d4', 1, 'g', 'unknown', 1, 1]] },
+      { answerLog: [['a1b2c3d4', 1, 'x', 'clue-kuh', 1, 1]] },
+      ...['pic-16-pick', 'pic-0-fake', 'sound-never', 'meaning-never', 'clue-missing', 'join-unknown-article',
+        'miss:999999', 'article:16', 'article:191', 'fix:sein:0', 'fix:sein:33', 'fix:unknown:1']
+        .map(id => ({ answerLog: [['a1b2c3d4', 1, 'x', id, 1, 0]] })),
       { answerLog: [['a1b2c3d4', 1, 'u', 'cafe', 1, 1]] },
       { answerLog: [['a1b2c3d4', 1, 'x', 'unknown', 1, 0]] },
       { answerLog: [['a1b2c3d4', 1, 'x', 'read:sentence-10', 1, 0]] },

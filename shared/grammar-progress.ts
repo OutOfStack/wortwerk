@@ -1,7 +1,7 @@
 import { RULE_IDS, ruleTarget } from './grammar-config.ts';
 export { RULE_IDS, ruleTarget } from './grammar-config.ts';
-// Version 6 identifies individual exercises. Older lesson entries stay as recorded.
-export const GRAMMAR_VERSION = 6;
+// Version 7 identifies recall exercises and the exact question behind a grammar mistake.
+export const GRAMMAR_VERSION = 7;
 // A passed topic comes back for a short review: 7 days after the pass, then 21, 60 and 120 days
 // apart while reviews go well. A review set that goes badly brings it back in REVIEW_RETRY_DAYS.
 // Reviews never touch the topic's assessment window, deck position or its permanent pass.

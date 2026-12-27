@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="128" cy="150" rx="98" ry="9" fill="#d9d5bd" stroke="none"/>
+  <path d="M27 57q0-8 10-9l179-21q13-1 13 11v85q0 10-11 11L43 155q-10 0-16-9Z" fill="#7c9a92"/>
+  <g transform="matrix(.96 -.11 0 1 25 49)">
+  <rect x="0" y="0" width="205" height="100" rx="10" fill="#c4e6df"/>
+  <g id="socket">
+  <rect x="6" y="7" width="93" height="86" rx="7" fill="#fffdf4" stroke-width="2"/>
+  <ellipse cx="52" cy="50" rx="37" ry="35" fill="#7c9a92"/>
+  <ellipse cx="55" cy="52" rx="33" ry="31" fill="#e4eee6" stroke-width="2"/>
+  <path d="M45 17v9h14v-9ZM45 84v-9h14v9Z" fill="#b0c9c1" stroke-width="2"/>
+  <path d="M52 19v5m0 53v5" stroke="#506e67"/>
+  <circle cx="38" cy="51" r="5" fill="#24382c"/>
+  <circle cx="70" cy="51" r="5" fill="#24382c"/>
+  <circle cx="54" cy="51" r="4" fill="#b0c9c1" stroke-width="2"/>
+  <path d="M52 51h4" stroke="#506e67" stroke-width="1.5"/>
+  </g>
+  <use href="#socket" x="100"/>
+  </g>
+</svg>

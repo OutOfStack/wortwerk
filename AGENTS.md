@@ -20,7 +20,8 @@ Guidance for coding agents. Commands are in `package.json` scripts, and toolchai
   - [`grammar-options.js`](public/grammar-options.js): distractors.
   - [`grammar-theory.js`](public/grammar-theory.js): theory cards, plus `GENDER_CUES` and `genderTip()`. More theory lives in `grammar-topics.js` and `grammar-more.js`.
   - [`grammar-translations.js`](public/grammar-translations.js): English sentence translations.
-- Optional practice (units, listening, match pairs, word order) must never change word ladders, checks or grammar assessments. It earns XP and counts toward activity. Units and listening track completed rounds in `practice`.
+- [Recall and personal challenges](shared/recall.ts) use [clues and compounds](shared/recall-content.ts), [picture groups](public/picture-bank.js) and `public/audio/phase2/`. `public/sw.js` caches both views. Have an independent reviewer check every new or changed picture at phone and desktop sizes before updating its [review record](docs/picture-review.tsv). Grammar question positions in each topic's first and extra banks identify past mistakes from v7 onwards.
+- Optional practice (including recall and challenges) must never change word ladders, checks or grammar assessments. It earns XP and counts toward activity. Units and dictation track completed rounds in `practice`.
 - [`public/scenes.js`](public/scenes.js): client-only conversation scenes for the round summary. Scene word lists use exact `de` forms from `vocabulary.js`, which `tests/scenes.test.mjs` checks.
 - [`lib/`](lib/): hand-rolled auth in `auth.ts`, `auth-handlers.ts` and `password.ts` (scrypt hashes, sessions stored as hashes, origin checks, D1 rate limits). [`progress.ts`](lib/progress.ts) stores one JSON snapshot per user, validated with zod, and rejects stale revisions and mismatched versions.
 - [`db/schema.ts`](db/schema.ts) and [`drizzle/`](drizzle/): Drizzle schema and ordered migrations.

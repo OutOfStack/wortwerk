@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="128" cy="163" rx="91" ry="9" fill="#d9d5bd" stroke="none"/>
+  <g id="wheel" transform="translate(61 121)">
+    <path d="M0-36v72M-36 0h72M-26-26l52 52M-26 26l52-52" stroke="#909889" stroke-width="2"/>
+    <circle r="39" stroke="#f2eddb" stroke-width="10"/>
+    <circle r="39" stroke-width="7"/>
+    <circle r="35.5" stroke="#fffcf0" stroke-width="2"/>
+    <circle r="5" fill="#516b62"/>
+  </g>
+  <use href="#wheel" x="133"/>
+  <path d="M92 49 116 125 61 121 97 64 169 62 176 85 116 125" stroke-width="9"/>
+  <path d="M96 62 116 125 61 121 97 64 169 62 176 85 116 125" stroke-width="4" stroke="#e25038"/>
+  <path d="M194 121Q178 102 161 36l25-5c18-4 18 18 4 19h-6" stroke-width="8"/>
+  <path d="M194 121Q179 103 166 53" stroke-width="4" stroke="#e25038"/>
+  <path d="m174 35 13-3c13-2 17 16 1 17" stroke="#aa6645" stroke-width="4"/>
+  <path d="M79 54Q72 44 82 43l31 2c5 0 3 6-1 6-18 1-28 9-33 3Z" fill="#ac6340"/>
+  <circle cx="116" cy="125" r="13" fill="#f3eddb" stroke-width="4"/>
+  <circle cx="116" cy="125" r="5" fill="#536e62"/>
+  <path d="m116 125 9 17m-4 1h13" stroke-width="5"/>
+  <path d="M114 112l-54 4q-9 5-1 10l54 12" stroke-width="2.5"/>
+</svg>

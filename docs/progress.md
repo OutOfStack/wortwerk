@@ -21,7 +21,7 @@ The log begins with recorded answers. Older activity cannot be reconstructed.
 
 ## Offline progress and sync conflicts
 
-Signed-in practice can continue offline after an online visit. Unsent progress
+Signed-in practice can continue offline after an online visit. Pictures and audio download in the background once the app is cached. Later visits retry missing files. Unsent progress
 stays on this browser and syncs when the saved account revision still matches
 the one the practice started from. If a different tab or device has already
 saved progress, Wortwerk keeps the account version unchanged and shows the
@@ -29,8 +29,8 @@ unsent local version in the conflicting tab, even after a reload.
 
 Each draft remembers a digest of the submitted snapshot. If the connection drops, finding
 exactly that progress one revision later counts as its own save. When the Worker
-loads a v5 snapshot, it returns the original digest alongside the upgraded progress
-so a lost response during the v6 rollout doesn't trigger a false conflict. Each open tab
+loads an older snapshot, it returns the original digest alongside the upgraded progress
+so a lost response during an upgrade doesn't trigger a false conflict. Each open tab
 holds a Web Lock on its draft, so a newly opened tab only takes over drafts
 that closed tabs left behind.
 
@@ -100,3 +100,11 @@ first-attempt counts. Old lesson IDs and `cafe-reading` remain in history withou
 The existing guest and account snapshots carry these records. No database migration is needed.
 Only fixed lessons and complete readings update `lessonBest`. The device keeps the selected IDs,
 order and filters in its account-specific resume slot for three days.
+
+`grammarVersion: 7` adds [recall and challenge IDs](../shared/recall.ts) to the existing `x` entries.
+The `detail` field of grammar answers (`g`, `r`, `s`) identifies the exact question within a topic.
+The first bank starts at 1 and the extra bank at 1001. These are permanent positions in the source
+banks, independent of shuffled deck order. Append new questions without moving existing entries.
+Zero stays valid for older topic-only records. Challenges skip those records and never reconstruct
+past questions. Older saves upgrade on read without resetting XP, word cards or grammar scores.
+No D1 migration is needed. Older tabs must reload before saving.

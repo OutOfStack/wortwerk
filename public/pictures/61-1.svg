@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="126" cy="165" rx="73" ry="10" fill="#d9d5bd" stroke="none"/>
+  <rect x="72" y="144" width="14" height="24" rx="2" fill="#8d4a2d"/>
+  <rect x="174" y="144" width="14" height="24" rx="2" fill="#8d4a2d"/>
+  <rect x="67" y="30" width="126" height="126" rx="2" fill="#b86c39"/>
+  <rect x="61" y="23" width="138" height="11" rx="3" fill="#e8a55c"/>
+  <path d="M67 27h124" stroke="#ffcd82" stroke-width="2"/>
+  <rect x="72" y="38" width="57" height="89" rx="2" fill="#e8a55c"/>
+  <rect x="130" y="38" width="57" height="89" rx="2" fill="#e8a55c"/>
+  <g id="panel">
+  <path d="M79 47h42v71H79Z" fill="#b86c39" stroke-width="2"/>
+  <path d="M84 52h32v61H84Z" fill="#e8a55c" stroke="none"/>
+  <path d="M81 116h38V49" stroke="#ffcd82" stroke-width="2"/>
+  </g>
+  <use href="#panel" x="59"/>
+  <circle cx="118" cy="84" r="5" fill="#f4b740"/>
+  <circle cx="141" cy="84" r="5" fill="#f4b740"/>
+  <rect x="72" y="130" width="115" height="21" rx="2" fill="#e8a55c"/>
+  <path d="M117 138v4h25v-4" stroke="#8d4a2d" stroke-width="4"/>
+  <path d="M117 137v3h25v-3" stroke="#f4b740"/>
+  <rect x="63" y="153" width="134" height="7" rx="2" fill="#e8a55c"/>
+</svg>

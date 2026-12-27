@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="125" cy="166" rx="86" ry="8" fill="#d9d5bd" stroke="none"/>
+  <g transform="rotate(-7 128 100)">
+  <path d="M97 39 62 52q-12 6-23 32l-21 58 32 10 29-52-4 54q42 11 102 0l-2-57 24 49 33-11-29-73q-4-10-19-14l-32-9Z" fill="#89ccc5"/>
+  <path d="M76 139q52 11 101 0v16q-57 12-101 0ZM24 127l33 12-6 16-34-12Zm171 7 33-13 7 15-34 14Z" fill="#388e88"/>
+  <path d="M77 98 68 69q12 17 16 31l-2 39-5-1Zm98-3 7-34q-16 27-16 47l3 31 6-1Z" fill="#388e88" stroke="none"/>
+  <path d="M96 43q-4 26-21 35m76-35q6 21 26 33" stroke="#388e88" stroke-width="2" stroke-dasharray="3 5"/>
+  <path d="M92 25 95 50q27 11 60 0l3-25Z" fill="#388e88"/>
+  <ellipse cx="125" cy="24" rx="33" ry="7" fill="#c4e6df"/>
+  <ellipse cx="125" cy="24" rx="25" ry="4" fill="#f2eddb" stroke-width="2"/>
+  <g id="rib">
+  <path d="M101 34l1 14" stroke="#89ccc5" stroke-width="2"/>
+  </g>
+  <use href="#rib" x="8"/>
+  <use href="#rib" x="16"/>
+  <use href="#rib" x="24"/>
+  <use href="#rib" x="32"/>
+  <use href="#rib" x="40"/>
+  <use href="#rib" x="48"/>
+  <path d="M82 107q41 9 89 0v12q-51 9-89 0Z" fill="#fff3cc" stroke="none"/>
+  <path d="M84 97q42 8 85 0" stroke="#388e88" stroke-width="4"/>
+  <path d="M60 65q-13 16-21 45m142-53q6 0 10 10l16 37" stroke="#c4e6df" stroke-width="4"/>
+  </g>
+</svg>

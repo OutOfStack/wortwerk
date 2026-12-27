@@ -4,13 +4,13 @@
 // Entry: [id, minute (whole minutes since 1970), kind, item, correct (1 or 0), detail]
 //  w  vocabulary ladder answer   item: word ID   detail: correct answers before it (a right answer at 5 learns the word)
 //  c  spaced check               item: word ID   detail: whole days since the word's last review
-//  g  grammar assessment         item: rule ID   detail: 0
-//  r  grammar review             item: rule ID   detail: 0
-//  s  grammar self-correction    item: rule ID   detail: 0 (a second try; it never counts)
+//  g  grammar assessment         item: rule ID   detail: grammarNumber or 0 for older records
+//  r  grammar review             item: rule ID   detail: as above
+//  s  grammar self-correction    item: rule ID   detail: as above (a second try; it never counts)
 //  u  unit exercise              item: unit ID   detail: 0
 //  d  dictation                  item: 0         detail: 0
 //  x  extra practice             item: exercise ID, read:<listening ID>, 'match', 'order', 'retry'
-//                                or legacy short lesson ID / 'cafe-reading'   detail: 0
+//                                recall or challenge ID, legacy lesson ID / 'cafe-reading'   detail: 0
 // The log starts with this version: no entries exist for answers given before it.
 export const LOG_DAYS = 60;
 export const LOG_LIMIT = 3000;
@@ -42,7 +42,8 @@ export function appendLog(log: readonly LogEntry[] | undefined, entry: LogEntry,
 // Union by ID in time order, for when two copies of the same account's answers meet.
 export function mergeLogs(a: readonly LogEntry[] = [], b: readonly LogEntry[] = [], now = Date.now()) {
   const byId = new Map([...a, ...b].map(entry => [entry[0], entry]));
-  return trim([...byId.values()].sort((x, y) => x[1] - y[1] || (x[0] < y[0] ? -1 : 1)), now);
+  // Keep attempts in source order within a minute. Random IDs cannot order a miss and its correction.
+  return trim([...byId.values()].sort((x, y) => x[1] - y[1]), now);
 }
 
 // Entries between two times (inclusive start, exclusive end), optionally of some kinds.

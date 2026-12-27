@@ -4,12 +4,15 @@
 Start as a guest to keep progress on this device, or sign in to sync across devices.
 Guest progress stays separate when you sign in.
 
+![Wortwerk’s Today screen showing a four-minute German practice plan, a seven-day streak and six everyday lessons](docs/wortwerk-today.png)
+
 ## What is implemented
 
 - **Today** mixes due reviews, new words and grammar. Resume an unfinished round or retry mistakes.
 - **Words** covers 1,583 entries across 28 topics. Build, type and recall words, then revisit them with spaced repetition.
 - **Grammar** offers 2,698 exercises across 25 topics. Each has a **How to choose** guide, examples and English feedback.
 - **Short practice** offers 50 recorded listening questions, 100 sentence exercises and 20 readings. Choose a level and topic or let recent answers guide the difficulty. Six everyday units and dictation are also available.
+- **[Recognise and recall](docs/practice.md#recognise-and-recall)** covers 250 nouns with [500 illustrations](public/pictures/CREDITS.md), similar-sounding words, German clues and compound nouns. Personal challenges draw on your last 14 days of practice.
 - **Progress** highlights words and topics that need attention and shows weekly activity, streaks and XP.
 
 Wortwerk is a practice supplement for beginners. It covers part of the A1–A2 curriculum.
@@ -71,4 +74,4 @@ See the [Cloudflare guide](docs/cloudflare.md) for Workers Builds, account setup
 | --- | --- |
 | `xpVersion` | v2 converted legacy XP at 10:1. |
 | `vocabularyVersion` | v1 added known words, v2 added scheduled checks, v3 introduced FSRS, the answer log and optional practice scores. |
-| `grammarVersion` | v3 resized assessment windows, v4 added reviews of passed topics, v5 added best scores for short lessons, v6 identifies individual practice questions in the answer log. |
+| `grammarVersion` | v3 resized assessment windows, v4 added reviews of passed topics, v5 added best scores for short lessons, v6 identified individual practice questions, v7 records recall activities and exact grammar questions for personal challenges. |

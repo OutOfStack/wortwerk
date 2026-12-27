@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="128" cy="153" rx="95" ry="11" fill="#d9d5bd" stroke="none"/>
+  <path d="M39 141h17v-8h8v16H39Z" fill="#b0c9c1"/>
+  <rect x="51" y="76" width="151" height="54" rx="10" fill="#506e67"/>
+  <g transform="translate(48 0)">
+  <rect x="0" y="61" width="17" height="84" rx="8" fill="#fffdf4"/>
+  <path d="M7 70v63" stroke="#b0c9c1" stroke-width="4"/>
+  </g>
+  <g transform="translate(64 0)">
+  <rect x="0" y="61" width="17" height="84" rx="8" fill="#fffdf4"/>
+  <path d="M7 70v63" stroke="#b0c9c1" stroke-width="4"/>
+  </g>
+  <g transform="translate(80 0)">
+  <rect x="0" y="61" width="17" height="84" rx="8" fill="#fffdf4"/>
+  <path d="M7 70v63" stroke="#b0c9c1" stroke-width="4"/>
+  </g>
+  <g transform="translate(96 0)">
+  <rect x="0" y="61" width="17" height="84" rx="8" fill="#fffdf4"/>
+  <path d="M7 70v63" stroke="#b0c9c1" stroke-width="4"/>
+  </g>
+  <g transform="translate(112 0)">
+  <rect x="0" y="61" width="17" height="84" rx="8" fill="#fffdf4"/>
+  <path d="M7 70v63" stroke="#b0c9c1" stroke-width="4"/>
+  </g>
+  <g transform="translate(128 0)">
+  <rect x="0" y="61" width="17" height="84" rx="8" fill="#fffdf4"/>
+  <path d="M7 70v63" stroke="#b0c9c1" stroke-width="4"/>
+  </g>
+  <g transform="translate(144 0)">
+  <rect x="0" y="61" width="17" height="84" rx="8" fill="#fffdf4"/>
+  <path d="M7 70v63" stroke="#b0c9c1" stroke-width="4"/>
+  </g>
+  <g transform="translate(160 0)">
+  <rect x="0" y="61" width="17" height="84" rx="8" fill="#fffdf4"/>
+  <path d="M7 70v63" stroke="#b0c9c1" stroke-width="4"/>
+  </g>
+  <g transform="translate(176 0)">
+  <rect x="0" y="61" width="17" height="84" rx="8" fill="#fffdf4"/>
+  <path d="M7 70v63" stroke="#b0c9c1" stroke-width="4"/>
+  </g>
+  <path d="M192 70h10v13h-10Zm0 55h9v16q0 4 5 4h11v9h-15q-10 0-10-10Z" fill="#b0c9c1"/>
+  <rect x="199" y="66" width="21" height="21" rx="4" fill="#fffdf4"/>
+  <path d="M206 70v13m6-13v13" stroke="#7c9a92" stroke-width="2"/>
+  <g id="heat">
+  <path d="M88 51c10-11-8-14 3-27" stroke="#de5941" stroke-width="4"/>
+  </g>
+  <use href="#heat" x="29"/>
+  <use href="#heat" x="58"/>
+</svg>

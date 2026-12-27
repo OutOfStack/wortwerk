@@ -209,6 +209,32 @@ and sentence sets and each complete reading.
 A perfect result earns **✓ Completed**. You can resume an unfinished round. Retrying only
 missed questions leaves the best score unchanged.
 
+### Recognise and recall
+
+Open **Today → Recognise and recall** for four short rounds. They use the usual XP, retry and
+resume controls. Replays, extra clues and switching prompts are free.
+
+- **Picture vocabulary** rotates through 250 nouns, two per round. Choose the word,
+  choose its article, build the noun from letters, then type it from a different illustration.
+  **Use English instead** switches the cue for the rest of the round without clearing letters or
+  typed input. **Use picture** switches back. A missing image falls back to English for that card.
+- **Sound contrasts** plays one word from each of five pairs such as *Kirche* and *Kirsche*.
+  Listen again at either speed. After answering, compare the two recordings and their meanings.
+  **Use meaning instead** changes that question to text practice, tracked separately in Progress.
+- **Guess the word** draws five of 16 nouns. Ask for up to three German clues per noun.
+  Feedback shows the number used. A correct answer earns the same XP regardless of clue count.
+- **Compound words** draws three of 16 compounds. Choose the spelling, then choose the article
+  for the correct compound. Feedback explains how the parts join and why the final noun determines
+  the article. For example, *Sonne* and *Brille* make *Sonnenbrille* with a linking *-n-*.
+  The article comes from *die Brille*.
+
+**Personal challenges** appear on Today when the last 14 days contain enough evidence for a round.
+Revisit five distinct missed words, choose articles for ten practised singular nouns, or correct
+three specific grammar questions. Marked-known words are excluded. A hinted grammar correction
+still leaves a question available for an unaided try. A later successful first attempt clears the miss.
+After a recorded listening answer, you can also try six listening questions by ear. Choosing the
+transcript lets you finish the round as practice, but leaves the listening challenge incomplete.
+
 ### Units and dictation
 
 Six units cover café orders, shopping, introductions, directions, appointments and talking about yesterday.
@@ -237,8 +263,11 @@ into a text or voice chat with an AI assistant. The external chat earns no XP an
 `public/audio/`. No speech generation service or API key is needed at runtime. Play slowly runs at
 75% speed. If a clip cannot play, the app tries a German device voice. **Read instead** reveals the
 German prompt and records the exercise as reading. The English translation follows the answer.
+On the six café questions, **Other voice** switches between the original and a second take.
+The [recording notes](phase2-audio.md) list scripts, speakers, sound pairs and preparation checks.
 
-Speaker buttons read German aloud with the Web Speech API (`speechSynthesis`). They appear next to German prompts, answer
+All vocabulary and articles use a German device voice through the Web Speech API
+(`speechSynthesis`). Speaker buttons appear next to German prompts, answer
 feedback, known words, mistake reviews and theory examples.
 English prompts never get a button, so listening cannot reveal a typed answer.
 After each answer the word (with its article) or the completed sentence is read
@@ -248,8 +277,8 @@ context.
 
 The app prefers a de-DE voice whose name suggests higher quality (online,
 natural or Google voices), then any de-DE voice, then other German variants.
-Quality depends on the device. Speech controls are hidden when the browser has
-no speech synthesis or lists voices but none in German.
+Quality depends on the device. Only recorded prompts can be played when the browser has
+no speech synthesis or has yet to offer a German voice.
 
 ## XP and practice ranks
 

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 192" fill="none" stroke="#24382c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#f2eddb" stroke="none" d="M29 81C44 32 116 10 167 26s83 63 58 112-133 51-180 17Q9 131 29 81Z"/>
+  <ellipse cx="129" cy="166" rx="63" ry="8" fill="#d9d5bd" stroke="none"/>
+  <path d="M107 101h42l-4 44q0 9 10 14v7h-54v-7q10-5 10-14Z" fill="#fffdf4"/>
+  <path d="M111 108h36l-3 37q0 10 9 15h-17l-3-32q0-10-18-10Z" fill="#b0c9c1" stroke="none"/>
+  <path d="M42 70q4 52 86 52t86-52Z" fill="#e4eee6"/>
+  <path d="M58 90q16 28 79 27 48-2 67-31Z" fill="#b0c9c1" stroke="none"/>
+  <ellipse cx="128" cy="71" rx="86" ry="26" fill="#fffdf4"/>
+  <ellipse cx="128" cy="73" rx="69" ry="18" fill="#c4e6df" stroke-width="2"/>
+  <path d="M61 74q0-17 67-17t67 17q-18-10-67-9t-67 9" fill="#89ccc5" stroke="none"/>
+  <ellipse cx="128" cy="83" rx="10" ry="3" fill="#7c9a92" stroke-width="2"/>
+  <path d="M80 80q13 5 26 5" stroke="#fffdf4"/>
+  <path d="M111 55V37q0-18 17-18t17 20v26h-12V39q0-9-5-9t-5 8v17Z" fill="#b0c9c1"/>
+  <path d="M115 46V33q1-7 9-8" stroke="#fffdf4"/>
+  <rect x="86" y="44" width="16" height="14" rx="2" fill="#b0c9c1"/>
+  <rect x="82" y="40" width="24" height="7" rx="3" fill="#de5941" stroke-width="2"/>
+  <rect x="161" y="44" width="16" height="14" rx="2" fill="#b0c9c1"/>
+  <rect x="157" y="40" width="24" height="7" rx="3" fill="#89ccc5" stroke-width="2"/>
+</svg>
