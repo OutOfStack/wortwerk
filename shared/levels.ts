@@ -3,6 +3,7 @@
 import type { SavedProgress, StoredProgress } from '../lib/progress.ts';
 import { upgradeGrammar } from './grammar-progress.ts';
 import { VOCABULARY_VERSION } from '../public/vocabulary.js';
+import { UNIT_SIZES } from '../public/units.js';
 import { upgradeWordReviews } from './word-reviews.ts';
 
 // Recognition (choosing an option or building from given letters) earns 1 XP;
@@ -22,8 +23,19 @@ export function rescaleLegacyXp(xp: number, version?: number) {
 
 // Stored progress is upgraded to the current XP rules exactly once, on read.
 export function upgradeProgress(progress: StoredProgress): SavedProgress {
+  const lessonBest = { ...progress.lessonBest };
+  if (progress.vocabularyVersion !== VOCABULARY_VERSION) {
+    for (const [key, size] of UNIT_SIZES) {
+      const [correct, answered, rounds] = progress.practice?.[key] ?? [0, 0, 0];
+      if (!rounds || answered !== rounds * size) continue;
+      // Fewer mistakes than rounds guarantees at least one perfect round.
+      if (answered - correct < rounds) lessonBest[key] = size;
+      else if (rounds === 1 || correct === 0) lessonBest[key] = correct;
+    }
+  }
   return upgradeWordReviews(upgradeGrammar({
     ...progress,
+    lessonBest,
     vocabularyVersion: VOCABULARY_VERSION,
     knownWordIds: progress.knownWordIds || [],
     xp: rescaleLegacyXp(progress.xp, progress.xpVersion),

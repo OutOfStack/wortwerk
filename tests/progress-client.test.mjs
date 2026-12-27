@@ -14,7 +14,7 @@ import { topicIcon } from '../public/topic-icons.js';
 import { pickScene, scenePrompt, SCENES } from '../public/scenes.js';
 import * as wordReviews from '../shared/word-reviews.ts';
 import * as learning from '../shared/browser.ts';
-import { UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence } from '../public/units.js';
+import { UNITS, UNIT_SIZES, UNIT_WORDS_ASKED, germanKey, acceptsSentence } from '../public/units.js';
 import { LESSONS } from '../public/practice.js';
 
 const source = (await readFile('public/app.js', 'utf8')).replace(/^import [^;]+ from '\.\/(vocabulary|learning|grammar|grammar-theory|grammar-translations|topic-icons|scenes|units|practice)\.js';\r?\n/gm, '');
@@ -170,7 +170,7 @@ test('I know this works in every vocabulary mode without rewarding or recording 
     assert.deepEqual(saved.knownWordIds, ['0']);
     assert.equal(saved.vocabularyVersion, VOCABULARY_VERSION);
     app.elements.get('#next').onclick();
-    assert.match(app.elements.get('#content').innerHTML, /1 marked known without XP/);
+    assert.match(app.elements.get('#content').innerHTML, /1 marked known/);
     assert.doesNotMatch(app.elements.get('#content').innerHTML, /NaN|Infinity/);
     const reloaded = boot(async () => response({ user: null }), saved);
     await settle();
@@ -210,7 +210,7 @@ test('mixed rounds exclude marked-known words from accuracy and reject marking a
   app.evaluate('answer(session.current.answer);markWordKnown()');
   assert.equal(app.evaluate('state.knownWordIds.length'), 1);
   app.elements.get('#next').onclick();
-  assert.match(app.elements.get('#content').innerHTML, /1 of 1 answers right first time · \+1 XP\./);
+  assert.match(app.elements.get('#content').innerHTML, /1\/1 correct<\/strong> · \+1 XP/);
   assert.doesNotMatch(app.elements.get('#content').innerHTML, /%/, 'round summaries use plain counts');
   assert.equal(app.evaluate('state.xp'), 1);
 });
@@ -260,7 +260,7 @@ function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {},
   const context = vm.createContext({
     structuredClone, TextEncoder, setTimeout, clearTimeout, fetch, crypto: 'crypto' in options ? options.crypto : { randomUUID }, confirm: options.confirm,
     ...learning, RULES, THEORY, genderTip, retryHint, meaningCue, GRAMMAR_EN, topicIcon, pickScene, scenePrompt, SCENES, VOCABULARY_VERSION,
-    UNITS, UNIT_WORDS_ASKED, germanKey, acceptsSentence, LESSONS,
+    UNITS, UNIT_SIZES, UNIT_WORDS_ASKED, germanKey, acceptsSentence, LESSONS,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
     localStorage: { get length() { return storage.size; }, key: i => [...storage.keys()][i], getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     window: { addEventListener() {}, Audio: recordingPlayer().Audio, ...windowExtras }, location: { assign() {} },
@@ -550,7 +550,7 @@ test('a draft fingerprint from the JavaScript client still matches only its own 
 });
 
 test('a v5 draft resumes after a lost response and only sends later answers at the upgraded revision', async () => {
-  const saved = { ...learning.defaultState, grammarVersion: 5, xp: 45 };
+  const saved = { ...learning.defaultState, vocabularyVersion: 3, grammarVersion: 5, xp: 45 };
   const sent = { revision: 3, hashes: ['wewsmq.hcflv4'] };
   assert.deepEqual(learning.noteSend(null, 3, saved), sent);
   const latest = { userId: user.id, revision: 4, progress: learning.upgradeProgress(saved), storedHash: sent.hashes[0] };
@@ -900,7 +900,7 @@ test('typed answers earn 2 XP, chosen answers 1, and mistakes or double submissi
   app.evaluate("answer('kaese');answer('kaese')");
   assert.equal(app.evaluate('state.xp'), 2, 'typed vocabulary');
   app.evaluate('finishSession()');
-  assert.match(app.elements.get('#content').innerHTML, /1 of 1 answers right first time · \+2 XP\./);
+  assert.match(app.elements.get('#content').innerHTML, /1\/1 correct<\/strong> · \+2 XP/);
   app.evaluate("session.locked=false;answer('Brot')");
   assert.equal(app.evaluate('state.xp'), 2);
   app.evaluate("session={type:'words',pool:[WORDS[2]],items:[WORDS[2]],index:0,roundCorrect:0,current:{kind:'letters',answer:'Käse',word:WORDS[2]}};answer('Käse')");
@@ -914,7 +914,7 @@ test('typed answers earn 2 XP, chosen answers 1, and mistakes or double submissi
   app.evaluate("session.locked=false;session.current.kind='type';answer('BIN')");
   assert.equal(app.evaluate('state.xp'), 7, 'typed grammar');
   app.evaluate('finishSession()');
-  assert.match(app.elements.get('#content').innerHTML, /right first time this set · \+3 XP\./);
+  assert.match(app.elements.get('#content').innerHTML, /correct<\/strong> · \+3 XP/);
   assert.equal(JSON.parse(app.storage.get('wortwerk-guest-progress')).xpVersion, 2);
 });
 
@@ -1050,7 +1050,7 @@ test('a grammar visit ends after a set of 10 and the next visit continues in pla
   }
   const html = app.elements.get('#content').innerHTML;
   assert.match(html, /Set complete\./);
-  assert.match(html, /9 of 10 right first time this set · \+9 XP\./);
+  assert.match(html, /9\/10 correct<\/strong> · \+9 XP/);
   assert.match(html, /9 correct · 10 answered · 80 in a round/);
   assert.match(html, /Pass with 70 correct in a full round/);
   assert.match(html, /Practise 1 mistake again/);
@@ -1081,7 +1081,7 @@ test('shorter cycles carry their score and can pass on the first answer of a lat
   }
   assert.equal(app.evaluate("ruleStatus('sein').passed"), false);
   assert.equal(app.evaluate("ruleStatus('sein').correct"), 27);
-  assert.match(app.elements.get('#content').innerHTML, /recent answers carried over/);
+  assert.match(app.elements.get('#content').innerHTML, /27 correct · 32 answered/);
   app.elements.get('#again').onclick();
   assert.equal(app.evaluate('session.index'), 0);
   assert.equal(app.evaluate("ruleStatus('sein').correct"), 27);
@@ -1095,7 +1095,7 @@ test('shorter cycles carry their score and can pass on the first answer of a lat
   app.evaluate('renderGrammar()');
   assert.match(app.elements.get('#content').innerHTML, /<article class="rule passed"><div><span class="eyebrow">A1 · <span class="passed-badge">✓ Passed<\/span>/);
   assert.match(app.elements.get('#content').innerHTML, /aria-label="Topic score: 28 correct, 4 incorrect, 0 not answered/);
-  assert.equal(app.evaluate('nextRule().id'), 'present');
+  assert.equal(app.evaluate('currentRule().id'), 'present');
 });
 
 test('vocabulary rounds add English-to-German recognition and noun gender practice', async () => {
@@ -1325,7 +1325,7 @@ test('guided rounds balance revisits and new words, exclude complete words, and 
   assert.equal(app.evaluate(`${words}.filter(word=>!wasPractised(word)).every(word=>word.level==='A1')`), true);
   app.evaluate('state.knownWordIds=WORDS.slice(2).map(word=>String(word.id));startGuidedRound()');
   assert.equal(app.evaluate(`${words}.length`), 2, 'a small pool produces a short round');
-  app.evaluate('state.knownWordIds=WORDS.map(word=>String(word.id));renderToday()');
+  app.evaluate('clearSession();state.knownWordIds=WORDS.map(word=>String(word.id));renderToday()');
   assert.match(app.elements.get('#content').innerHTML, /3 items, about 2 minutes/);
   app.elements.get('#guidedStart').onclick();
   assert.equal(app.evaluate('session.items.every(item=>item.rule)'), true, 'a finished vocabulary pool still leaves grammar to practise');
@@ -1454,7 +1454,7 @@ test('perfect rounds do not offer a mistake retry and known words stay excluded 
   app.elements.get('#retryMistakes').onclick();
   app.elements.get('#knowWord').onclick();
   app.elements.get('#next').onclick();
-  assert.match(app.elements.get('#content').innerHTML, /1 marked known without XP/);
+  assert.match(app.elements.get('#content').innerHTML, /1 marked known/);
   assert.doesNotMatch(app.elements.get('#content').innerHTML, /id="retryMistakes"|NaN|Infinity/);
   assert.equal(app.evaluate('pendingWords([WORDS[1]]).length'), 0);
 });
@@ -1471,6 +1471,7 @@ test('word order builds grammar sentences, accepts listed alternatives and leave
     assert.equal(rule.level, 'A1', 'unstarted A2 topics stay out');
   }
   app.evaluate('startOrder();session.items=session.items.slice(0,2)');
+  assert.match(app.elements.get('#content').innerHTML, /Tap the words in order\.<\/p>/);
   const { opts, answer } = app.evaluate('session.current');
   assert.notEqual(opts.join(' '), answer.slice(0, -1), 'tiles never start solved');
   assert.deepEqual([...opts].sort(), answer.slice(0, -1).split(' ').sort());
@@ -1479,13 +1480,38 @@ test('word order builds grammar sentences, accepts listed alternatives and leave
   app.elements.get('#next').onclick();
   app.evaluate('answer("falsch")');
   app.elements.get('#next').onclick();
-  assert.match(app.elements.get('#content').innerHTML, /1 of 2 sentences right/);
+  assert.match(app.elements.get('#content').innerHTML, /1\/2 correct/);
   assert.equal(app.evaluate('JSON.stringify([state.grammarProgress,state.wordCorrectCounts])'), '[{},{}]');
   app.elements.get('#retryMistakes').onclick();
   assert.equal(app.evaluate('session.type+session.retry+session.items.length'), 'ordertrue1');
   app.evaluate("session.pool=[{rule:RULES[0],sentence:'Heute lerne ich Deutsch.'},{rule:RULES[0],sentence:'Ich lerne heute Deutsch.'}];session.items=[session.pool[0]];session.index=0;renderOrderQuestion()");
   assert.equal(app.evaluate("matchesAnswer('ich lerne Heute Deutsch')"), true, 'another order from the sentence bank counts');
   assert.equal(app.evaluate("matchesAnswer('Deutsch lerne ich Heute')"), false);
+});
+
+test('word order shows question and command punctuation before the first tile and after undo', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  const build = app.evaluate(`sentence=>{
+    const tiles=sentence.split(' ').map((_,i)=>({dataset:{i}}));
+    document.querySelectorAll=selector=>selector==='[data-letter]'?tiles:[];
+    const item={rule:RULES[0],sentence};
+    startOrderRound([item],[item]);
+    const mark=$('#built').children[0]?.textContent;
+    sentence.slice(0,-1).split(' ').forEach(word=>tiles[session.current.opts.indexOf(word)].onclick());
+    return [mark,$('#built').textContent];
+  }`);
+  assert.deepEqual([...build('Tom hat ein Fahrrad.')], [undefined, 'Tom hat ein Fahrrad']);
+  assert.deepEqual([...build('Kauf dir ein Fahrrad!')], ['!', 'Kauf dir ein Fahrrad!']);
+  assert.deepEqual([...build('Hat Tom ein Fahrrad?')], ['?', 'Hat Tom ein Fahrrad?']);
+  const built = app.elements.get('#built');
+  assert.equal(built.children.length, 0);
+  app.elements.get('#undoLetter').onclick();
+  assert.equal(built.textContent, 'Hat Tom ein');
+  assert.equal(built.children[0].textContent, '?');
+  app.elements.get('#clearLetters').onclick();
+  assert.equal(built.textContent, '');
+  assert.equal(built.children[0].textContent, '?');
 });
 
 test('matching pairs reviews met words with distinct meanings and leaves word counts alone', async () => {
@@ -1522,14 +1548,17 @@ test('learned words return as typed spaced checks that move only when due', asyn
   const first = wordReviews.firstCheck(today);
   assert.equal(card(), JSON.stringify(first), 'learning a word is its first successful FSRS review');
   assert.equal(first[0], today + 3);
-  assert.match(app.elements.get('#feedback').innerHTML, /Learned! \+5 XP · next check in 3 days/);
+  assert.match(app.elements.get('#feedback').innerHTML, /Learned! \+5 XP/);
+  assert.doesNotMatch(app.elements.get('#feedback').innerHTML, /next check/);
+  app.evaluate('renderProgress()');
+  assert.match(app.elements.get('#content').innerHTML, /next check in 3 days/);
   assert.equal(app.evaluate('guidedWords().some(word=>word.id===2)'), false, 'a check waits until it is due');
 
   const due = [today, first[1], first[2], today - 3, 1, 0];
   app.evaluate(`state.wordCards['2']=${JSON.stringify(due)};startGuidedRound()`);
   assert.equal(app.evaluate('session.items[0].id'), 2, 'due checks come first');
   assert.equal(app.evaluate('session.current.kind'), 'type');
-  assert.match(app.elements.get('#content').innerHTML, /Today’s practice · Spaced check · Type the German/);
+  assert.match(app.elements.get('#content').innerHTML, /Today’s practice · Type the German/);
   app.evaluate("answer('käse')");
   const passed = wordReviews.reviewWord(due, today, true);
   assert.equal(card(), JSON.stringify(passed), 'a right check is rated Good');
@@ -1621,6 +1650,42 @@ test('fully learned vocabulary and grammar still fit the progress size limit', a
   assert.ok(Buffer.byteLength(body) < 524_288, `${Buffer.byteLength(body)} bytes`);
 });
 
+test('a synced grammar result supersedes a paused check without losing pending vocabulary', async () => {
+  const app = await recallGuest();
+  app.evaluate(`const today=dayNumber(),size=ruleTarget('sein').size;
+    state.grammarProgress.sein={answers:Array(size).fill(true),attempts:size,passed:true};
+    state.grammarReviews.sein=[today,3,'111111111'];
+    state.knownWordIds=WORDS.slice(1).map(word=>String(word.id));
+    startGuidedRound();exitSession()`);
+  assert.equal(app.evaluate('remaining(savedSession())'), 4);
+  app.evaluate("state.grammarReviews.sein=[today+120,4,'111111111110']");
+  assert.equal(app.evaluate('remaining(savedSession())'), 1);
+  app.evaluate('resumeSession()');
+  submitRecall(app);
+  assert.deepEqual([...app.evaluate('state.grammarReviews.sein')], [app.evaluate('today')+120, 4, '111111111110']);
+  assert.equal(app.evaluate('savedSession()'), null);
+  assert.equal(app.evaluate("state.answerLog.some(e=>e[2]==='r')"), false);
+});
+
+test('resuming a guided round keeps its answered prefix and drops words no longer due', async () => {
+  const app = await recallGuest();
+  app.evaluate(`state.wordCorrectCounts={0:4};
+    startGuidedRound({checks:[],practise:[WORDS[1],WORDS[0],WORDS[2],WORDS[3],WORDS[4]],fresh:[],grammar:null})`);
+  submitRecall(app);
+  app.evaluate(`exitSession();
+    state.wordCorrectCounts[0]=5;logAnswer('w',0,true,4);
+    state.knownWordIds=['2'];
+    state.wordCorrectCounts[3]=6;state.wordCards[3]=firstCheck(dayNumber());
+    resumeSession()`);
+  assert.deepEqual([...app.evaluate('session.items.map(w=>w.id)')], [1,4]);
+  assert.equal(app.evaluate('session.index'), 1);
+  assert.equal(app.evaluate('session.current.word.id'), 4);
+  submitRecall(app);
+  assert.equal(app.evaluate('wordCorrect(WORDS[0])'), 5);
+  assert.equal(app.evaluate('state.wordCards[0]'), undefined);
+  assert.match(app.elements.get('#content').innerHTML, /2\/2 correct/);
+});
+
 test('a resumed grammar review schedules the whole set and leaves the assessment untouched', async () => {
   const app = boot(async () => response({ user: null }), empty());
   await settle();
@@ -1632,6 +1697,8 @@ test('a resumed grammar review schedules the whole set and leaves the assessment
     startGuidedRound()`);
   const original = app.evaluate('JSON.stringify(state.grammarProgress.sein)');
   assert.equal(app.evaluate('session.items.length'), 3);
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /Grammar review|No reviews yet|review due|id="grammarProgress"/);
+  assert.match(app.elements.get('#content').innerHTML, /Question 1 of 3/);
   app.evaluate("answer('xyz');exitSession();resumeSession()");
   for (let i = 0; i < 2; i++) {
     assert.equal(app.evaluate('state.grammarReviews.sein[0]'), today);
@@ -1639,7 +1706,10 @@ test('a resumed grammar review schedules the whole set and leaves the assessment
     app.elements.get('#next').onclick();
   }
   assert.deepEqual([...app.evaluate('state.grammarReviews.sein')], [today + 21, 1, '011']);
-  assert.match(app.elements.get('#content').innerHTML, /2 of 3 answers right first time/);
+  assert.match(app.elements.get('#content').innerHTML, /2\/3 correct/);
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /21 days/);
+  app.evaluate('renderProgress()');
+  assert.match(app.elements.get('#content').innerHTML, /2 of 3 right · In 21 days/);
   app.evaluate('state.grammarReviews.sein[0]=dayNumber();startGuidedRound()');
   for (let i = 0; i < 3; i++) {
     app.evaluate("answer('xyz')");
@@ -1648,6 +1718,43 @@ test('a resumed grammar review schedules the whole set and leaves the assessment
   assert.deepEqual([...app.evaluate('state.grammarReviews.sein')], [today + 3, 0, '011000']);
   assert.equal(app.evaluate('JSON.stringify(state.grammarProgress.sein)'), original);
   assert.equal(app.evaluate('state.answerLog.filter(entry=>entry[2]==="r").length'), 6);
+});
+
+test('a perfect 120-day review ends automatic reviews across upgrades, reloads and manual practice', async () => {
+  const guest = async () => response({ user: null });
+  const app = boot(guest, { ...empty(), grammarVersion: 7,
+    grammarProgress: { sein: { answers: Array(32).fill(true), attempts: 32, passed: true } },
+    grammarReviews: { sein: [1000, 3, '111111111'] }, knownWordIds: WORDS.map(w => String(w.id)),
+  });
+  await settle();
+  assert.deepEqual([...app.evaluate('state.grammarReviews.sein')], [1000, 3, '111111111']);
+  app.evaluate('startGuidedRound()');
+  assert.equal(app.evaluate('session.current.review'), true);
+  for (let i = 0; i < 3; i++) submitRecall(app);
+  assert.equal(app.evaluate('state.grammarReviews.sein[1]'), grammar.REVIEWS_COMPLETE);
+  const reopened = boot(guest, JSON.parse(app.storage.get('wortwerk-guest-progress')));
+  await settle();
+  assert.equal(reopened.evaluate('grammarPart().review'), false);
+  assert.match(reopened.evaluate('grammarReviews()'), /Reviews complete/);
+  reopened.evaluate("startRule('sein');answer('wrong');exitSession();scheduleLearnedWords()");
+  assert.equal(reopened.evaluate("ruleStatus('sein').passed"), true);
+  assert.equal(reopened.evaluate('state.grammarReviews.sein[1]'), grammar.REVIEWS_COMPLETE);
+});
+
+test('grammar checks advance, confirm a 2/3 final result once, and reset on a failed set', () => {
+  const { firstReview, finishReviewSet, REVIEWS_COMPLETE } = grammar;
+  const pass = [true, false, true];
+  let review = firstReview(0);
+  assert.deepEqual(review, [7, 0, '']);
+  for (const [step, gap] of [21, 60, 120, 120].entries()) {
+    const day = review[0];
+    assert.deepEqual(finishReviewSet(review, [true, false, false], day), [day + 3, 0, '']);
+    review = finishReviewSet(review, pass, day);
+    assert.deepEqual(review, [day + gap, step + 1, '']);
+  }
+  assert.deepEqual(finishReviewSet(review, pass, review[0]), [review[0], REVIEWS_COMPLETE, '']);
+  assert.deepEqual(finishReviewSet(review, [false, false, false], review[0]), [review[0] + 3, 0, '']);
+  assert.deepEqual(finishReviewSet(review, [true], review[0]), review);
 });
 
 test('a blank typed answer or empty build is ignored instead of graded wrong', async () => {
@@ -1664,13 +1771,37 @@ test('a blank typed answer or empty build is ignored instead of graded wrong', a
   assert.equal(app.evaluate('state.answered'), 0);
 });
 
-test('the grammar rule note stays hidden until the answer is given', async () => {
+test('the grammar rule note appears after a mistake and stays folded after a correct answer', async () => {
   const app = boot(async () => response({ user: null }), empty());
   await settle();
   app.evaluate("startRule('sein')");
   assert.match(app.elements.get('#content').innerHTML, /class="mastery-note" id="ruleNote" hidden/);
   app.evaluate('answer(session.current.answer)');
+  assert.equal(app.elements.get('#ruleNote').hidden, true);
+  assert.match(app.elements.get('#content').innerHTML, /Theory &amp; examples/);
+  app.elements.get('#next').onclick();
+  app.evaluate("answer('wrong')");
   assert.equal(app.elements.get('#ruleNote').hidden, false);
+});
+
+test('first-use tips do not recur and the summary counts newly learned words', async () => {
+  const app = await recallGuest();
+  const html = () => app.elements.get('#content').innerHTML;
+  app.evaluate('state.wordCorrectCounts={0:3};startWordRound([WORDS[0]],WORDS)');
+  assert.match(html(), /Article optional/);
+  submitRecall(app);
+  app.evaluate('startWordRound([WORDS[0]],WORDS)');
+  assert.doesNotMatch(html(), /Article optional|answerHint|Skips this word/);
+  submitRecall(app);
+  app.evaluate('startWordRound([WORDS[0]],WORDS)');
+  submitRecall(app);
+  assert.match(html(), /1 word learned/);
+  assert.match(html(), /<details class="round-details"><summary>Round details/);
+  assert.doesNotMatch(html(), /Saved on this device|id="retryMistakes"/);
+  app.evaluate("startExtra('cafe')");
+  assert.doesNotMatch(html(), /AI-generated/);
+  app.evaluate("go('help')");
+  assert.match(html(), /AI-generated/);
 });
 
 test('round summaries list the words that moved and Progress only names a strongest rule with a real record', async () => {
@@ -1849,7 +1980,7 @@ test('Today shows the best full lesson score across resumes and reloads, excludi
   app.evaluate('retryMistakes()');
   submit('session.current.answer');
   app.elements.get('#done').onclick();
-  assert.match(app.elements.get('#content').innerHTML, /Best · 2\/3/);
+  assert.match(app.elements.get('#content').innerHTML, /Best 2\/3/);
   for (const last of ['session.current.answer', "'wrong'"]) {
     app.evaluate("startExtra('neighbours')");
     submit('session.current.answer');
@@ -1896,7 +2027,35 @@ test('every picture has four distinct choices including the target, then a diffe
   }
 });
 
-test('picture practice retains the cue on reload, changes the view for recall and retries only misses', async () => {
+test('picture cues advance regular word steps two and four and leave the other prompts alone', async () => {
+  const app = await recallGuest();
+  const html = () => app.elements.get('#content').innerHTML;
+  app.evaluate("const apple=WORD_BY_ID.get(0);state.wordCorrectCounts={0:1};startWordRound([apple],WORDS)");
+  assert.match(html(), /pictures\/0-1\.svg/);
+  assert.equal(app.evaluate('session.current.kind'), 'choice');
+  app.elements.get('#asText').onclick();
+  assert.equal(app.evaluate('savedSession().textMode'), true);
+  submitRecall(app);
+  assert.equal(app.evaluate('wordCorrect(apple)'), 2);
+  assert.equal(app.evaluate('state.answerLog.at(-1)[2]'), 'w');
+  app.evaluate('startWordRound([apple],WORDS)');
+  assert.doesNotMatch(html(), /pictureCue/);
+  submitRecall(app);
+  app.evaluate('startWordRound([apple],WORDS)');
+  assert.match(html(), /pictures\/0-2\.svg[^]*aria-describedby="pictureCue answerHint"/);
+  app.elements.get('#pictureCue img').onerror();
+  assert.equal(app.elements.get('#pictureCue span').hidden, false);
+  submitRecall(app, 'Apfel');
+  assert.equal(app.evaluate('wordCorrect(apple)'), 4);
+  app.evaluate('startWordRound([apple],WORDS)');
+  assert.doesNotMatch(html(), /pictureCue/);
+  app.evaluate('state.wordCorrectCounts[119]=3;startWordRound([WORD_BY_ID.get(119)],WORDS)');
+  assert.equal(app.evaluate("matchesAnswer('die Rad')"), false);
+  submitRecall(app, 'das Rad');
+  assert.equal(app.evaluate('state.wordCorrectCounts[119]'), 4);
+});
+
+test('picture practice retains the cue on reload and retries only misses', async () => {
   const started = await recallGuest();
   const before = assessmentSnapshot(started);
   started.evaluate("startRecall('pictures')");
@@ -1911,25 +2070,25 @@ test('picture practice retains the cue on reload, changes the view for recall an
   assert.equal(app.evaluate('session.index'), 0);
   submitRecall(app, 'der Apfel');
   submitRecall(app);
-  assert.match(app.elements.get('#content').innerHTML, /___ Apfel/);
-  submitRecall(app, 'der');
+  assert.match(app.elements.get('#content').innerHTML, /___ Orange/);
+  submitRecall(app, 'die');
   submitRecall(app);
   assert.equal(app.evaluate('session.current.kind'), 'letters');
-  assert.equal(app.evaluate('session.current.opts.join("")'), 'Apfel');
-  submitRecall(app, 'Apfel');
+  assert.equal(app.evaluate('session.current.opts.join("")'), 'Fahrrad');
+  submitRecall(app, 'Fahrrad');
   submitRecall(app);
-  assert.match(app.elements.get('#content').innerHTML, /pictures\/0-2\.svg/);
-  app.evaluate("answer('die Apfel');answer('der Apfel')");
+  assert.match(app.elements.get('#content').innerHTML, /pictures\/118-2\.svg/);
+  app.evaluate("answer('die Auto');answer('das Auto')");
   assert.equal(app.evaluate('state.xp'), 6, 'a wrong article stays wrong after a duplicate submission');
   app.elements.get('#next').onclick();
-  submitRecall(app, 'Birne');
-  assert.match(app.elements.get('#content').innerHTML, /7 of 8 answers right first time · \+8 XP/);
+  submitRecall(app, 'Zug');
+  assert.match(app.elements.get('#content').innerHTML, /7\/8 correct<\/strong> · \+8 XP/);
   const summary = app.evaluate('practiceSummary()');
   assert.match(summary, /Picture vocabulary.*7 of 8 right/);
   app.elements.get('#retryMistakes').onclick();
   assert.equal(app.evaluate('session.items.length'), 1);
-  assert.match(app.elements.get('#content').innerHTML, /pictures\/0-2\.svg/);
-  submitRecall(app, 'Apfel');
+  assert.match(app.elements.get('#content').innerHTML, /pictures\/118-2\.svg/);
+  submitRecall(app, 'Auto');
   assert.equal(app.evaluate('state.answerLog.at(-1)[3]'), 'retry');
   assert.equal(app.evaluate('practiceSummary()'), summary);
   assert.equal(app.evaluate('state.xp'), 10);
@@ -1937,23 +2096,21 @@ test('picture practice retains the cue on reload, changes the view for recall an
   assert.equal(assessmentSnapshot(app), before);
 });
 
-test('free clues survive resume, accept synonyms and count only one typed answer', async () => {
+test('riddles show all three clues immediately, accept synonyms and count only one typed answer', async () => {
   const app = await recallGuest();
   app.evaluate("startRecall('clues')");
-  assert.doesNotMatch(app.elements.get('#content').innerHTML, /Ich gebe Milch/);
-  app.elements.get('#nextClue').onclick();
-  assert.equal(app.elements.get('#prompt').children.at(-1).textContent, 'Ich gebe Milch.');
-  app.evaluate('exitSession();resumeSession()');
-  assert.match(app.elements.get('#content').innerHTML, /Ich gebe Milch.*2 of 3 clues/s);
-  app.elements.get('#nextClue').onclick();
-  assert.equal(app.elements.get('#nextClue').disabled, true);
+  const html = () => app.elements.get('#content').innerHTML;
+  assert.match(html(), /Ich bin ein Tier.*Ich gebe Milch.*Ich mache „Muh“/);
+  assert.doesNotMatch(html(), /nextClue|clueCount|free|die Kuh/);
+  app.evaluate('session.items[0].shown=1;persistSession();exitSession();resumeSession()');
+  assert.match(html(), /Ich mache „Muh“/, 'a partially revealed old round also shows every clue');
   assert.equal(app.evaluate('state.answered'), 0);
   app.evaluate("answer('Kuh');answer('Kuh')");
-  assert.match(app.elements.get('#feedback').innerHTML, /3 clues used/);
+  assert.doesNotMatch(app.elements.get('#feedback').innerHTML, /clues? used/);
   app.elements.get('#next').onclick();
   submitRecall(app);
   app.evaluate("answer('der Hausschluessel')");
-  assert.match(app.elements.get('#feedback').innerHTML, /Richtig!.*1 clue used/);
+  assert.match(app.elements.get('#feedback').innerHTML, /Richtig!/);
   assert.equal(app.evaluate('state.answerLog.at(-1)[3]'), 'clue-schluessel');
   assert.equal(app.evaluate('state.xp'), 6);
   assert.equal(app.evaluate('state.answered'), 3);
@@ -1981,7 +2138,10 @@ test('personal challenges use actual vocabulary misses and practised nouns witho
   app.evaluate("startWordRound(WORDS.filter(w=>w.pos==='noun'&&w.nounForm!=='plural').slice(0,10),WORDS)");
   for (let i = 0; i < 10; i++) submitRecall(app, i < 5 ? 'xyz' : undefined);
   app.evaluate("go('today')");
-  assert.match(app.elements.get('#content').innerHTML, /Revisit five missed words.*Recall ten articles/);
+  const [main, more] = app.elements.get('#content').innerHTML.split('<details class="more-practice">');
+  assert.match(main, /Revisit five missed words/);
+  assert.doesNotMatch(main, /Recall ten articles|Use your German/);
+  assert.match(more, /Recall ten articles/);
   const before = assessmentSnapshot(app);
   const expected = app.evaluate('state.answerLog.slice(0,5).map(e=>e[3]).sort().join()');
   app.evaluate("startRecall('missed')");
@@ -1993,6 +2153,31 @@ test('personal challenges use actual vocabulary misses and practised nouns witho
   assert.equal(app.evaluate('session.items.length'), 10);
   for (let i = 0; i < 10; i++) submitRecall(app);
   assert.equal(app.evaluate('session.roundCorrect'), 10);
+  assert.equal(assessmentSnapshot(app), before);
+});
+
+test('Recall ten articles explains a missed article with the grammar cue only after answering', async () => {
+  const app = await recallGuest();
+  const tip = genderTip('Rechnung', 'die');
+  assert.ok(tip);
+  app.evaluate(`const target=WORDS.find(w=>w.de==='die Rechnung');
+    const nouns=WORDS.filter(w=>w.pos==='noun'&&w.nounForm!=='plural'&&w!==target).slice(0,9);
+    state.answerLog=[...nouns,target].map(w=>logEntry(Date.now(),'w',w.id,true));
+    startRecall('articles')`);
+  assert.equal(app.evaluate('session.current.solution'), 'die Rechnung');
+  assert.ok(!app.elements.get('#content').innerHTML.includes(tip));
+  const before = assessmentSnapshot(app);
+  submitRecall(app, 'der');
+  assert.ok(app.elements.get('#feedback').innerHTML.includes(tip));
+  for (let i = 1; i < 10; i++) submitRecall(app);
+  assert.ok(app.elements.get('#content').innerHTML.includes(tip));
+  app.evaluate('retryMistakes()');
+  submitRecall(app, 'die');
+  assert.ok(!app.elements.get('#feedback').innerHTML.includes(tip));
+  app.evaluate(`const plain=WORDS.find(w=>w.pos==='noun'&&w.nounForm!=='plural'&&!genderTip(w.de.slice(4),w.de.slice(0,3)));
+    session.items=[{id:'article:'+plain.id}];session.index=0;session.locked=false;renderCurrent();
+    answer(session.current.answer==='der'?'die':'der')`);
+  assert.match(app.elements.get('#feedback').innerHTML, /cover the article/);
   assert.equal(assessmentSnapshot(app), before);
 });
 
@@ -2076,6 +2261,31 @@ test('sound contrasts replay slowly and text alternatives stay separate on resum
   submitRecall(app, 'Stadt');
   assert.equal(app.evaluate("state.answerLog.map(e=>e[3]).join()"), 'sound-kirche,meaning-stadt');
   assert.match(app.evaluate('practiceSummary()'), /Sound contrasts.*1 of 1 right.*Sound contrasts · text.*1 of 1 right/);
+});
+
+test('reviewing the shopping transcript after grading keeps listening credit and resumes on the next question', async () => {
+  const { Audio } = recordingPlayer();
+  for (const answer of ['2 €', '4 €']) {
+    const app = await recallGuest({ Audio });
+    app.evaluate("startExtra('cafe',{bank:'cafe'},[{id:'listen-17'},{id:'listen-18'}])");
+    app.evaluate(`answer('${answer}')`);
+    const button = app.elements.get('#readInstead');
+    const transcript = app.elements.get('#transcript');
+    assert.equal(button.textContent, 'Show transcript');
+    assert.equal(transcript.hidden, true);
+    button.onclick();
+    assert.equal(transcript.hidden, false);
+    assert.equal(transcript.textContent, 'Der Käse kostet vier Euro, das Brot nur zwei.');
+    assert.equal(button.textContent, 'Hide transcript');
+    app.elements.get('#playSlow').onclick();
+    assert.equal(transcript.hidden, false);
+    button.onclick();
+    assert.equal(transcript.hidden, true);
+    assert.equal(app.evaluate('state.answerLog.at(-1)[3]'), 'listen-17');
+    assert.equal(app.evaluate('state.answered'), 1);
+    assert.equal(app.evaluate('savedSession().index'), 1);
+    assert.equal(app.evaluate('session.items[0].reading'), undefined);
+  }
 });
 
 test('the listening challenge requires recent audio practice and six attempts by ear', async () => {
@@ -2188,7 +2398,8 @@ test('café recordings replay slowly, stop on exit and resume at the next questi
   assert.equal(played.at(-1).url, '/audio/phase2/cafe-1.mp3');
   assert.equal(app.evaluate('state.answered'), 0);
   app.elements.get('#readInstead').onclick();
-  assert.ok(app.elements.get('#audioStatus').innerHTML.includes(LESSONS.cafe.items[0].de));
+  assert.equal(app.elements.get('#transcript').textContent, LESSONS.cafe.items[0].de);
+  assert.equal(app.elements.get('#transcript').hidden, false);
   app.evaluate("answer('Coffee');exitSession();resumeSession()");
   assert.equal(app.evaluate('state.answerLog[0][3]'), 'read:listen-01');
   assert.equal(played.at(-1).url, '/audio/cafe-2.mp3');
@@ -2212,8 +2423,19 @@ test('failed replay never replaces the café transcript in reading mode', async 
     app.elements.get('#readInstead').onclick();
     app.elements.get('#playSlow').onclick();
     await settle();
-    assert.ok(app.elements.get('#audioStatus').innerHTML.includes(LESSONS.cafe.items[0].de), name);
+    assert.equal(app.elements.get('#transcript').textContent, LESSONS.cafe.items[0].de, name);
+    assert.equal(app.elements.get('#transcript').hidden, false, name);
   }
+});
+
+test('a late speech error after leaving listening is ignored', async () => {
+  const { extras, spoken } = voice();
+  const app = await recallGuest({ ...extras, Audio: undefined });
+  app.evaluate("startExtra('cafe');exitSession()");
+  const status = app.elements.get('#audioStatus');
+  const before = status.textContent;
+  spoken.at(-1).onerror({ error: 'network' });
+  assert.equal(status.textContent, before);
 });
 
 test('missing recordings fall back to German speech or offer reading without giving away the text', async () => {
@@ -2230,31 +2452,79 @@ test('missing recordings fall back to German speech or offer reading without giv
   }
 });
 
-test('today’s round caps words in progress, takes missed words first and shows the checks that wait', async () => {
+test('Today spaces the six steps over local days and keeps the next step available after a miss', async () => {
+  const app = await recallGuest();
+  app.evaluate(`const target=WORDS[0],localDay=dayNumber;
+    let today=localDay();
+    dayNumber=date=>date?localDay(date):today;
+    const targetReady=()=>planRound().practise.includes(target)`);
+  for (const [i, gap] of [1, 1, 2, 3, 7].entries()) {
+    app.evaluate(`state.wordCorrectCounts[0]=${i+1};
+      state.answerLog=[logEntry(daysAgo(0).getTime(),'w',0,true,${i})];
+      today=localDay()+${gap}-1`);
+    if (gap) assert.equal(app.evaluate('targetReady()'), false, 'too early for step ' + (i + 2));
+    assert.equal(app.evaluate('today++;targetReady()'), true);
+  }
+  app.evaluate("today=localDay();state.answerLog.push(logEntry(Date.now(),'w',0,false,5))");
+  assert.equal(app.evaluate('targetReady()'), true);
+  assert.equal(app.evaluate('state.answerLog=[];targetReady()'), true, 'legacy progress has no timestamps');
+});
+
+test('a correct first answer rests for the day while missed words can return', async () => {
+  const app = await recallGuest();
+  app.evaluate('startGuidedRound()');
+  const first = app.evaluate('session.current.word.id');
+  submitRecall(app);
+  const second = app.evaluate('session.current.word.id');
+  submitRecall(app, 'wrong');
+  const next = app.evaluate('guidedWords().map(w=>w.id)');
+  assert.ok(!next.includes(first));
+  assert.ok(next.includes(second));
+  app.evaluate(`startWords([WORD_BY_ID.get(${first})])`);
+  assert.equal(app.evaluate('session.current.word.id'), first, 'manual practice is still available');
+});
+
+test('Today reserves two new words in a balanced round and lets retired words be practised voluntarily', async () => {
+  const app = await recallGuest();
+  app.evaluate(`for(const w of WORDS.slice(0,6))state.wordCorrectCounts[w.id]=1;
+    for(const w of WORDS.slice(6,10)){state.wordCorrectCounts[w.id]=6;state.wordCards[w.id]=[dayNumber(),3,5,dayNumber()-3,1,0]}
+    state.wordCards[9]=[dayNumber(),365,5,dayNumber()-365,5,0];
+    const plan=planRound()`);
+  assert.deepEqual([...app.evaluate('[plan.fresh.length,plan.practise.length,plan.checks.length]')], [2,5,3]);
+  assert.equal(app.evaluate('new Set(guidedWords(plan)).size'), 10);
+  assert.equal(app.evaluate('guidedWords(plan).includes(WORDS[9])'), false);
+  app.evaluate('renderProgress()');
+  app.elements.get('#graduatedWords').onclick();
+  assert.equal(app.evaluate('session.current.word.id'), 9);
+  const before = assessmentSnapshot(app);
+  submitRecall(app, 'wrong');
+  assert.equal(assessmentSnapshot(app), before);
+});
+
+test('Today prioritises misses, preserves a new word on busy days and keeps scheduling details in Progress', async () => {
   const app = boot(async () => response({ user: null }), empty());
   await settle();
   app.evaluate(`state.wordMastery=Object.fromEntries(WORDS.slice(0,20).map(w=>[w.id,17]));state.wordCorrectCounts=Object.fromEntries(WORDS.slice(0,20).map(w=>[w.id,1]));
-    state.answerLog=[logEntry(Date.now()-120000,'w',3,true,0,'aaaaaaaa'),logEntry(Date.now()-60000,'w',19,false,1,'bbbbbbbb')]`);
-  assert.equal(app.evaluate('planRound().active'), 20);
-  assert.equal(app.evaluate('planRound().fresh.length'), 0, 'no new words while 15 or more are in progress');
+    state.answerLog=[logEntry(Date.now(),'w',19,false,1,'bbbbbbbb')]`);
+  assert.equal(app.evaluate('planRound().fresh.length'), 1);
+  app.evaluate("state.answerLog.push(logEntry(Date.now(),'w',3,true,0,'aaaaaaaa'))");
+  assert.equal(app.evaluate('planRound().fresh.length'), 0, 'work down a backlog once a new word has appeared today');
   assert.equal(app.evaluate('planRound().practise.length'), 10);
   assert.equal(app.evaluate('planRound().practise[0].id'), 19, 'the last missed word comes first');
-  assert.equal(app.evaluate('planRound().practise.some(word=>word.id===3)'), false, 'a word answered right just now waits for a later round');
-  app.evaluate('renderToday()');
-  assert.match(app.elements.get('#content').innerHTML, /New words wait while 20 words are in progress/);
-
-  // A due queue larger than a round: the oldest checks come first and the rest wait, listed.
+  assert.equal(app.evaluate('planRound().practise.some(word=>word.id===3)'), false, 'a correct answer waits until at least tomorrow');
+  // A large queue can use six slots, leaving the rest for learning.
   app.evaluate('for(const w of WORDS.slice(30,42)){state.wordCorrectCounts[w.id]=6;state.wordCards[w.id]=[dayNumber()-(w.id-30),3,5,dayNumber()-(w.id-30)-3,1,0]}');
-  assert.equal(app.evaluate('planRound().checks.length'), 7);
+  assert.equal(app.evaluate('planRound().checks.length'), 6);
   assert.equal(app.evaluate('planRound().checks[0].id'), 41, 'the most overdue check first');
-  assert.equal(app.evaluate('planRound().waiting.length'), 5);
-  assert.equal(app.evaluate('planRound().practise.length'), 3);
+  assert.equal(app.evaluate('planRound().practise.length'), 4);
+  app.evaluate('renderProgress()');
+  assert.match(app.elements.get('#content').innerHTML, /12 words ready for practice/);
+  assert.match(app.elements.get('#content').innerHTML, /11 days overdue/);
+  assert.doesNotMatch(app.evaluate('dueList()'), /lang="de"/, 'the queue does not reveal German answers');
   app.evaluate('renderToday()');
   const html = app.elements.get('#content').innerHTML;
-  assert.match(html, /<li>7 due checks<\/li><li>3 words in progress<\/li>/);
-  assert.match(html, /12 checks due · 7 in this round, 5 later/);
-  assert.match(html, /11 days overdue/);
-  assert.doesNotMatch(app.evaluate('dueList(planRound())'), /lang="de"/, 'the queue does not reveal German answers');
+  assert.match(html, /<li>10 familiar words<\/li>/);
+  assert.doesNotMatch(html, /overdue|checks due|New words wait/);
   app.elements.get('#guidedStart').onclick();
   assert.equal(app.evaluate('session.items.length'), 13);
   assert.equal(app.evaluate('session.items[0].id'), 41);
@@ -2262,7 +2532,7 @@ test('today’s round caps words in progress, takes missed words first and shows
   // With nothing in progress and no new words left, a whole round can be checks.
   app.evaluate('state.wordMastery={};state.wordCorrectCounts=Object.fromEntries(WORDS.slice(30,42).map(w=>[w.id,6]));state.knownWordIds=WORDS.filter(w=>w.id<30||w.id>=42).map(w=>String(w.id))');
   assert.equal(app.evaluate('planRound().checks.length'), 10);
-  assert.equal(app.evaluate('planRound().waiting.length'), 2);
+  assert.equal(app.evaluate('dueChecks().length'), 12);
 });
 
 test('a mixed round and its grammar retry count every first attempt once', async () => {
@@ -2273,13 +2543,13 @@ test('a mixed round and its grammar retry count every first attempt once', async
     app.evaluate("answer(itemKind()==='grammar'?'xyz':session.current.answer)");
     app.elements.get('#next').onclick();
   }
-  assert.match(app.elements.get('#content').innerHTML, /10 of 13 answers right first time/);
+  assert.match(app.elements.get('#content').innerHTML, /10\/13 correct/);
   app.evaluate('retryMistakes()');
   for (let i = 0; i < 3; i++) {
     app.evaluate('answer(session.current.answer)');
     app.elements.get('#next').onclick();
   }
-  assert.match(app.elements.get('#content').innerHTML, /3 of 3 answers right first time/);
+  assert.match(app.elements.get('#content').innerHTML, /3\/3 correct/);
 });
 
 test('exiting during a grammar hint preserves the ten-question limit', async () => {
@@ -2527,6 +2797,36 @@ test('listening becomes available only when a German voice loads', async () => {
   assert.match(app.elements.get('#content').innerHTML, /data-start="dictation"/);
 });
 
+test('a perfect full unit keeps its completion badge across replays, retries and reloads', async () => {
+  const guest = async () => response({ user: null });
+  const app = boot(guest, { ...empty(), vocabularyVersion: 3, lessonBest: { cafe: 5 }, practice: {
+    'unit:cafe': [8, 11, 1], 'unit:shopping': [21, 22, 2], 'unit:directions': [19, 22, 2],
+  } });
+  await settle();
+  const units = app.elements.get('#content').innerHTML.split('Use your German')[1].split('Recognise and recall')[0];
+  assert.match(units, /Best 8\/11/);
+  assert.doesNotMatch(units, /\d+ rounds?\b|19 of 22/);
+  assert.match(units, /data-unit="cafe"[^]*Practised[^]*<details class="completed-units">[^]*data-unit="shopping"/);
+  assert.equal(app.evaluate("state.lessonBest['unit:shopping']"), 11, 'one miss in two rounds proves a perfect round');
+  assert.equal(app.evaluate("state.lessonBest['unit:directions']"), undefined, 'ambiguous totals cannot prove a perfect round');
+  app.evaluate("startUnit('cafe')");
+  for (let i = 0; i < 11; i++) submitRecall(app);
+  assert.match(app.elements.get('#content').innerHTML, /✓ Completed · At the café/);
+  assert.deepEqual([...app.evaluate("state.practice['unit:cafe']")], [19, 22, 2]);
+  app.evaluate("startUnit('cafe')");
+  for (let i = 0; i < 11; i++) submitRecall(app, i === 0 ? 'wrong' : undefined);
+  app.evaluate('retryMistakes()');
+  submitRecall(app);
+  const reopened = boot(guest, JSON.parse(app.storage.get('wortwerk-guest-progress')));
+  await settle();
+  const updated = reopened.elements.get('#content').innerHTML.split('<details class="completed-units">');
+  assert.doesNotMatch(updated[0], /data-unit="cafe"/);
+  assert.match(updated[1], /completed \(2\)[^]*data-unit="cafe"[^]*<strong class="lesson-complete">✓ Completed<\/strong>/);
+  assert.equal(reopened.evaluate('state.lessonBest.cafe'), 5, 'fixed café listening is separate');
+  reopened.evaluate('renderProgress()');
+  assert.match(reopened.elements.get('#content').innerHTML, /2 of 6<\/strong><small>units completed/);
+});
+
 test('units and listening keep their own record and never move word steps or topic scores', async () => {
   const { spoken, extras } = voice();
   const app = boot(async () => response({ user: null }), { ...empty(), wordCorrectCounts: { 0: 2, 1: 6 }, wordMastery: { 0: 33, 1: 100 } }, extras);
@@ -2545,9 +2845,9 @@ test('units and listening keep their own record and never move word steps or top
     app.elements.get('#next').onclick();
   }
   const html = app.elements.get('#content').innerHTML;
-  assert.match(html, /Unit complete · At the café/);
-  assert.match(html, /10 of 11 answers right first time/);
-  assert.match(html, /Optional practice: your word steps, checks and topic scores are unchanged/);
+  assert.match(html, /Round finished · At the café/);
+  assert.match(html, /10\/11 correct/);
+  assert.doesNotMatch(html, /Optional practice: your word steps, checks and topic scores are unchanged/);
   assert.deepEqual([...app.evaluate("state.practice['unit:cafe']")], [10, 11, 1]);
   assert.equal(untouched(), before);
   assert.ok(app.evaluate('state.xp') > 0);
@@ -2600,7 +2900,7 @@ test('Progress lists what needs attention and a week built only from logged answ
   app.elements.get('#weakWords').onclick();
   assert.equal(app.evaluate('session.weak'), true);
   assert.deepEqual([...app.evaluate('session.items.map(word=>word.id)')], [0, 3]);
-  assert.match(app.elements.get('#content').innerHTML, /Weak words · Step 1 of 6/);
+  assert.match(app.elements.get('#content').innerHTML, /Weak words · Choose the English meaning/);
 });
 
 test('Help and settings sit in the top bar and the tab bar keeps four destinations', async () => {

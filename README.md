@@ -12,7 +12,7 @@ Guest progress stays on this device.
 
 ## What is implemented
 
-- **Today** mixes due reviews, new words and grammar. Resume an unfinished round or retry mistakes.
+- **Today** leads with one mixed round or your saved round. Find other activities under **More practice**.
 - **Words** covers 1,583 entries across 28 topics. Build, type and recall words, then revisit them with spaced repetition.
 - **Grammar** offers 2,698 exercises across 25 topics. Each has a **How to choose** guide, examples and English feedback.
 - **Short practice** offers 50 recorded listening questions, 100 sentence exercises and 20 readings. Choose a level and topic or let recent answers guide the difficulty. Six everyday units and dictation are also available.
@@ -77,5 +77,5 @@ See the [Cloudflare guide](docs/cloudflare.md) for Workers Builds, account setup
 | Field | Changes |
 | --- | --- |
 | `xpVersion` | v2 converted legacy XP at 10:1. |
-| `vocabularyVersion` | v1 added known words, v2 added scheduled checks, v3 introduced FSRS, the answer log and optional practice scores. |
-| `grammarVersion` | v3 resized assessment windows, v4 added reviews of passed topics, v5 added best scores for short lessons, v6 identified individual practice questions, v7 records recall activities and exact grammar questions for personal challenges. |
+| `vocabularyVersion` | v1 added known words, v2 added scheduled checks, v3 introduced FSRS, the answer log and optional practice scores, v4 preserves best unit scores and perfect completions. |
+| `grammarVersion` | v3 resized assessment windows, v4 added reviews of passed topics, v5 added best scores for short lessons, v6 identified individual practice questions, v7 identified recall activities and exact grammar questions, and v8 ends automatic grammar reviews after successful long-term checks. |

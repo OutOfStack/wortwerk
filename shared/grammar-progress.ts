@@ -1,11 +1,10 @@
 import { RULE_IDS, ruleTarget } from './grammar-config.ts';
 export { RULE_IDS, ruleTarget } from './grammar-config.ts';
-// Version 7 identifies recall exercises and the exact question behind a grammar mistake.
-export const GRAMMAR_VERSION = 7;
-// A passed topic comes back for a short review: 7 days after the pass, then 21, 60 and 120 days
-// apart while reviews go well. A review set that goes badly brings it back in REVIEW_RETRY_DAYS.
-// Reviews never touch the topic's assessment window, deck position or its permanent pass.
-export const GRAMMAR_REVIEW_DAYS = [7, 21, 60, 120];
+// Version 8 adds a final confirmation and a completed state to the existing review tuple.
+export const GRAMMAR_VERSION = 8;
+// The last interval is only needed after 2/3 on the first 120-day review.
+export const GRAMMAR_REVIEW_DAYS = [7, 21, 60, 120, 120];
+export const REVIEWS_COMPLETE = GRAMMAR_REVIEW_DAYS.length;
 export const REVIEW_SET = 3;
 export const REVIEW_RETRY_DAYS = 3;
 export const REVIEW_RECENT = 12;
@@ -78,12 +77,18 @@ export function recordReviewAnswer(entry: GrammarReview, correct: boolean): Gram
   return [due, step, (recent + (correct ? '1' : '0')).slice(-REVIEW_RECENT)];
 }
 
-// After a full set: two of three right moves the review a step further; otherwise it returns soon.
+// The last step records the completion day instead of a due day. Keep the record
+// so a reload can distinguish a finished topic from a legacy pass without reviews.
 export function finishReviewSet(entry: GrammarReview, answers: readonly boolean[], today: number): GrammarReview {
   const [, step, recent] = entry;
-  const held = answers.filter(Boolean).length * 3 >= answers.length * 2;
-  const next = held ? Math.min(step + 1, GRAMMAR_REVIEW_DAYS.length - 1) : 0;
-  return [today + (held ? GRAMMAR_REVIEW_DAYS[next] : REVIEW_RETRY_DAYS), next, recent];
+  if (step === REVIEWS_COMPLETE || answers.length !== REVIEW_SET) return entry;
+  const correct = answers.filter(Boolean).length;
+  if (correct < 2) return [today + REVIEW_RETRY_DAYS, 0, recent];
+  const next = step + 1;
+  if (next === REVIEWS_COMPLETE || (next === REVIEWS_COMPLETE - 1 && correct === REVIEW_SET)) {
+    return [today, REVIEWS_COMPLETE, recent];
+  }
+  return [today + GRAMMAR_REVIEW_DAYS[next], next, recent];
 }
 
 export function reviewStrength(entry: GrammarReview | undefined) {
@@ -97,7 +102,7 @@ export function upgradeGrammar<T extends GrammarHistory>(progress: T): Omit<T, k
     const answers = entry.answers.slice(-size);
     return [id, { ...entry, answers, passed: entry.passed || (answers.length === size && answers.filter(Boolean).length >= target) }];
   }));
-  // Reviews only exist for passed topics; older progress has none and gets them on the device (app.js).
+  // v7 steps 0–3 retain their due dates. Older logs cannot prove a successful 120-day set.
   const grammarReviews = Object.fromEntries(Object.entries(progress.grammarReviews || {}).filter(([id]) => grammarProgress[id]?.passed));
   // Old lesson logs have no round boundaries, so only new full rounds set a best score.
   const upgraded = { ...progress, grammarVersion: GRAMMAR_VERSION, grammarProgress, grammarReviews, lessonBest: progress.lessonBest ?? {} } as const;

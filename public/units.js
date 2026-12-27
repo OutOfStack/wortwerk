@@ -117,6 +117,9 @@ export const UNITS = [
 ];
 export const UNIT_IDS = UNITS.map(unit => unit.id);
 export const UNIT_WORDS_ASKED = 3;
+export const UNIT_SIZES = new Map(UNITS.map(unit => [
+  'unit:' + unit.id, UNIT_WORDS_ASKED + unit.cloze.length + unit.build.length + unit.talk.length,
+]));
 
 // German written for comparison: case, punctuation and spacing are ignored, ß may be ss, and umlauts
 // may be typed as ae, oe and ue. A plain vowel never replaces an umlaut (Apfel is not Äpfel).

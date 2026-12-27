@@ -4,18 +4,30 @@
 
 ## Today's practice
 
-Today shows the size and estimated duration of the planned round.
+Today shows the size and estimated duration of the planned round. A saved round takes priority.
+Up to one personal challenge appears below the main action. **More practice** contains the other
+eligible challenges, units, listening, readings, word games and the current grammar topic.
 
-1. Review due words, oldest first. Up to seven appear if other words are waiting, otherwise up to ten.
-2. Continue words in progress, starting with recent misses and then the words seen longest ago.
-3. Add new words, A1 first, while fewer than 15 words are in progress.
-4. Finish with three grammar questions from a due review or the current topic.
+The usual mix is two new words, five in progress and three learned words, followed by
+three grammar questions from a passed topic or the current topic. The mix adjusts to what is ready.
+
+- New words start at A1. A busy round reserves one new word. If 15 or more unfinished words
+  are ready, further introductions can pause once a new word has appeared that day.
+- Missed words come first among unfinished words, then the least recently seen.
+- Learned words return oldest due first, mixed through the round. More than six waiting checks
+  raises their share from three to six. Any group can fill spare places.
+- **Progress** lists upcoming grammar reviews, due vocabulary and individual word schedules.
 
 The current round is saved on the device under the guest or account it belongs to. After Exit, a
 reload or an offline restart, Today offers **Resume** after the last answered question. Answers
-already given are never counted twice. A finished round, or one older than three days, is forgotten.
+already given are never counted twice. When you resume Today’s practice, the app skips unanswered
+words and grammar reviews that are no longer due after syncing. A finished round, or one older
+than three days, is forgotten.
 Starting another round replaces the saved one. Match pairs always starts fresh and leaves it in place.
-Today also offers the current grammar topic and labels everything else as optional.
+After a round, the summary shows the score, XP and any newly learned words. Open **Round details**
+for mistakes, word steps, topic scores and any conversation prompt. Retry is available only for misses.
+Typing and word-order tips appear on first use in this browser. The first time you mark a word known,
+the app explains how to restore it. **Help & settings** keeps the instructions available.
 
 In **Help & settings** you can change read-aloud and the default grammar answer mode.
 Press **1–9** to choose an answer and **Enter** to continue. Letter building also accepts
@@ -46,6 +58,16 @@ Vocabulary rounds contain ten words. Each correct answer advances a word by one 
 4. Type it from memory.
 5. Type it again.
 6. Choose the article for a noun or build the word again for other parts of speech.
+
+For the 250 illustrated nouns, step 2 shows a picture and step 4 shows another view of the same
+noun. **Use English instead** switches to text for the rest of the round. Both cues count toward
+the same six steps in Today’s practice, mixed practice and topic rounds.
+
+After a correct answer in Today’s practice, the word waits at least until the next local day.
+The minimum gaps between the six steps are 1, 1, 2, 3 and 7 days. With daily practice the
+earliest steps are on days 1, 2, 3, 5, 8 and 15. Missing a practice day moves the
+next gap forward. A mistake can be retried immediately. Words with no recent answer history are
+eligible now. Mixed and topic rounds let you practise ahead.
 
 Choices use the same part of speech and prefer the same topic and level. Duplicate meanings are
 excluded. If there are fewer than four distinct meanings, the exercise switches to typed recall.
@@ -92,9 +114,10 @@ Learned words return as typed spaced checks scheduled by
 retention of 90% and a one-year maximum interval. A check is graded only on its typed answer,
 with Good for a correct answer and Again for a miss. Learning the word is its first Good review,
 so the first check comes 3 days later. Each right check stretches the interval, and a miss brings the
-word back within days at lower stability. The learning ladder itself is unchanged. Days are local
-calendar days, so scheduling needs no clock or network. A word counts as **retained** once FSRS
-expects it to last 30 days.
+word back within days at lower stability. A word counts as **retained** once FSRS expects it
+to last 30 days. After at least four successful checks, a word whose next interval reaches
+365 days leaves scheduled practice. Revisit these words from **Progress → Practise again**.
+This optional practice leaves the word’s schedule and six learning steps intact.
 
 ## Grammar
 
@@ -145,9 +168,18 @@ Complete a full window before passing. After the last exercise, continuing retur
 to exercise 1 without clearing the score. Each new answer replaces the oldest.
 A topic can pass partway through a later cycle. Passed status stays earned.
 
-Passed topics return for three-question reviews after 7, 21, 60 and 120 days while at least two
-answers are correct. A lower score brings the topic back in three days. Reviews track the last
-12 answers separately and leave the topic score and pass intact.
+Only **passed** topics enter automatic review. Each set has three questions, favouring prompts
+absent from the recent answer log. A pass stays earned and the topic score stays separate.
+
+- The first check is seven days after passing. A score of at least 2/3 schedules the next set
+  after 21 days, then 60, then 120.
+- At the first 120-day check, 3/3 completes automatic reviews. A score of 2/3 schedules one more
+  120-day check. At least 2/3 on that check completes reviews.
+- At any stage, 0/3 or 1/3 brings the topic back in three days. Passing that check returns to
+  the 21-day interval.
+
+**Progress → Grammar reviews** keeps the latest 12 review answers and marks finished topics
+**Reviews complete**. All topics remain available for voluntary practice in **Grammar**.
 
 ### Exercise bank
 
@@ -188,7 +220,7 @@ grammar assessments unchanged.
 - **Short reading** has ten everyday stories and ten cultural readings. Each text stays with its two
   comprehension questions and a typed response.
 
-In **Today → Short practice**, choose an activity, level and topic. The [selector](../shared/practice-selection.ts)
+In **Today → More practice → Short practice**, choose an activity, level and topic. The [selector](../shared/practice-selection.ts)
 draws up to six questions or one whole reading. Up to two recent misses from the last 14 days can
 return. Missed texts wait for an intervening reading where possible. Fresh items come before older
 completed ones, with the oldest reused first. **Next round** keeps the filters.
@@ -211,18 +243,18 @@ missed questions leaves the best score unchanged.
 
 ### Recognise and recall
 
-Open **Today → Recognise and recall** for four short rounds. They use the usual XP, retry and
-resume controls. Replays, extra clues and switching prompts are free.
+Open **Today → More practice → Recognise and recall** for four short rounds. They use the usual XP, retry and
+resume controls.
 
-- **Picture vocabulary** rotates through 250 nouns, two per round. Choose the word,
-  choose its article, build the noun from letters, then type it from a different illustration.
+- **Picture vocabulary** rotates through 250 nouns, eight different nouns per round. Choose
+  two words and two articles, build two nouns from letters, then type two more from pictures.
   **Use English instead** switches the cue for the rest of the round without clearing letters or
   typed input. **Use picture** switches back. A missing image falls back to English for that card.
 - **Sound contrasts** plays one word from each of five pairs such as *Kirche* and *Kirsche*.
   Listen again at either speed. After answering, compare the two recordings and their meanings.
   **Use meaning instead** changes that question to text practice, tracked separately in Progress.
-- **Guess the word** draws five of 16 nouns. Ask for up to three German clues per noun.
-  Feedback shows the number used. A correct answer earns the same XP regardless of clue count.
+- **Guess the word** draws five of 16 nouns. Read all three German clues together and type
+  the noun with or without its article.
 - **Compound words** draws three of 16 compounds. Choose the spelling, then choose the article
   for the correct compound. Feedback explains how the parts join and why the final noun determines
   the article. For example, *Sonne* and *Brille* make *Sonnenbrille* with a linking *-n-*.
@@ -230,7 +262,9 @@ resume controls. Replays, extra clues and switching prompts are free.
 
 **Personal challenges** appear on Today when the last 14 days contain enough evidence for a round.
 Revisit five distinct missed words, choose articles for ten practised singular nouns, or correct
-three specific grammar questions. Marked-known words are excluded. A hinted grammar correction
+three specific grammar questions. Marked-known words are excluded. **Recall ten articles** draws
+randomly from distinct practised nouns, including correct answers. After a mistake, the feedback
+and round summary show the grammar article clue when one applies. A hinted grammar correction
 still leaves a question available for an unaided try. A later successful first attempt clears the miss.
 After a recorded listening answer, you can also try six listening questions by ear. Choosing the
 transcript lets you finish the round as practice, but leaves the listening challenge incomplete.
@@ -249,12 +283,15 @@ Dictation reads familiar words (those you have started) and short sentences, pre
 topics with the device's German voice, at normal or slow speed, and you type what you hear. Nothing
 is shown before the answer is checked. Without a German voice, dictation is unavailable.
 
-Only finished unit and dictation rounds enter the separate `practice` record.
+Only finished unit and dictation rounds enter the separate `practice` record. Unit cards show
+the best recorded score until a perfect full round earns **✓ Completed**. Use **Show completed**
+below the unfinished units to see and replay completed ones. Replaying a unit or retrying mistakes
+keeps its badge. Progress counts completed units.
 
 ### Conversation prompts
 
 When at least two words from a vocabulary round or unit match an [everyday scene](../public/scenes.js),
-the summary offers **Copy practice prompt** and, where supported, a share button. Paste the prompt
+**Round details** offers **Copy practice prompt** and, where supported, a share button. Paste the prompt
 into a text or voice chat with an AI assistant. The external chat earns no XP and changes no saved progress.
 
 ## Pronunciation
@@ -262,7 +299,9 @@ into a text or voice chat with an AI assistant. The external chat earns no XP an
 **Listen and understand** plays German MP3s generated with OpenAI Sound and served from
 `public/audio/`. No speech generation service or API key is needed at runtime. Play slowly runs at
 75% speed. If a clip cannot play, the app tries a German device voice. **Read instead** reveals the
-German prompt and records the exercise as reading. The English translation follows the answer.
+German prompt before you answer and records the exercise as reading. After answering by ear,
+use **Show transcript** to read along with a replay. This keeps your listening credit.
+The English translation follows the answer.
 On the six café questions, **Other voice** switches between the original and a second take.
 The [recording notes](phase2-audio.md) list scripts, speakers, sound pairs and preparation checks.
 

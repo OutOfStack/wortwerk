@@ -182,13 +182,13 @@ Use an institutional or local source for each factual reading, record when it wa
 
 ## Phase 2. Recognise and recall
 
-**Implemented.** [Today → Recognise and recall](practice.md#recognise-and-recall) has 250 picture nouns with two views each, five recorded sound pairs, 16 clue puzzles and 16 compounds. [Personal challenges](../shared/recall.ts) use the last 14 days of actual answers. The six café prompts have two takes apiece across three voices. See the [audio review](phase2-audio.md) for transcripts and production notes.
+**Implemented.** [Today → More practice → Recognise and recall](practice.md#recognise-and-recall) has 250 picture nouns with two views each, five recorded sound pairs, 16 clue puzzles and 16 compounds. [Personal challenges](../shared/recall.ts) use the last 14 days of actual answers. The six café prompts have two takes apiece across three voices. See the [audio review](phase2-audio.md) for transcripts and production notes.
 
 Check whether learners recognise the second image without a text prompt and understand a familiar request from a different speaker.
 
 - **Prerecorded German.** Record the café pilot with several speakers at natural speed. Check every clip against its transcript, confirm usage rights and keep the device voice as a fallback. Try sound contrasts such as *Kirche/Kirsche, Stadt/Staat, bieten/bitten, schon/schön* and *Ofen/offen*. Check that the selected speaker makes the intended distinction clearly.
 - **Picture vocabulary.** Show an apple and offer *der Apfel, die Birne, die Orange, die Kartoffel*. Later ask for the article, then letter building, then typed recall from a different image. The [picture bank](../public/picture-bank.js) covers food, clothing, animals, furniture, transport, household items and other everyday topics.
-- **Guess the word.** Reveal clues one at a time. *Ich bin ein Tier. Ich gebe Milch. Ich mache „Muh“.* The target is *die Kuh*. Allow another clue for free. Show how many clues the learner used. Consider a small early-solve bonus only where the clues support a fair answer.
+- **Guess the word.** Show all three clues together so the learner has enough information to answer. *Ich bin ein Tier. Ich gebe Milch. Ich mache „Muh“.* The target is *die Kuh*.
 - **Compound words.** Combine *Sonne* and *Brille*, choose *Sonnenbrille* over *Sonnebrille* or *Brillensonne*, then ask for *die*. Explain the linking *-n-* in this word and how the final noun determines gender.
 - **Personal challenges.** Offer a choice based on recent practice. Revisit five missed words, finish a listening round, recall ten articles, correct three grammar mistakes or later finish a mission without a hint. Only offer goals the learner’s history can support.
 

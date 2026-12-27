@@ -52,6 +52,19 @@ test('a binary rating schedules with FSRS defaults at 90% retention', () => {
   assert.ok(long[0] - long[3] <= MAX_INTERVAL_DAYS);
 });
 
+test('scheduled practice ends after four successful checks and a year-long interval', () => {
+  let card = firstCheck(20_000);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(isDue(card, card[0]), true);
+    card = reviewWord(card, card[0], true);
+  }
+  assert.equal(card[0] - card[3], 365);
+  assert.equal(isDue(card, card[0] + 1), false);
+  const withMiss = [...card];
+  withMiss[5] = 1;
+  assert.equal(isDue(withMiss, card[0]), true, 'lapses are not successful checks');
+});
+
 test('the same inputs always give the same card, so devices agree offline', () => {
   const card = [20_010, 8.2, 5.1, 20_002, 3, 1];
   assert.deepEqual(reviewWord(card, 20_012, true), reviewWord([...card], 20_012, true));

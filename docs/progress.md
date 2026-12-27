@@ -68,6 +68,10 @@ history are preserved. Changing rewards within v2 leaves stored totals intact.
 - v2 introduced fixed-step checks in `wordReviews`.
 - v3 added FSRS cards (`wordCards`), `answerLog` and `practice`. Unit and dictation scores use
   `[correct, answered, completed rounds]`.
+- v4 keeps each unit’s highest full-round score under `lessonBest["unit:<id>"]`, separate from
+  short lessons. Old totals survive. A single round gives its exact score. Fewer mistakes than
+  rounds proves that at least one was perfect. Otherwise mixed scores with an unknown best keep
+  their aggregate until another full round is recorded. Older tabs must reload to save.
 
 Each card is saved as `[due day, stability, difficulty, last review day, reviews, lapses]`. Version 2
 checks (`[due day, step]`) become cards with the same due day, so checks due today stay due. Their
@@ -98,7 +102,7 @@ Existing scores, reviews and XP carry over. Older tabs must reload to save.
 uses `read:<exercise ID>`. Corrections and explicit mistake rounds use `retry` and stay out of
 first-attempt counts. Old lesson IDs and `cafe-reading` remain in history without invented item results.
 The existing guest and account snapshots carry these records. No database migration is needed.
-Only fixed lessons and complete readings update `lessonBest`. The device keeps the selected IDs,
+Fixed lessons, complete readings and full units update `lessonBest`. The device keeps the selected IDs,
 order and filters in its account-specific resume slot for three days.
 
 `grammarVersion: 7` adds [recall and challenge IDs](../shared/recall.ts) to the existing `x` entries.
@@ -108,3 +112,10 @@ banks, independent of shuffled deck order. Append new questions without moving e
 Zero stays valid for older topic-only records. Challenges skip those records and never reconstruct
 past questions. Older saves upgrade on read without resetting XP, word cards or grammar scores.
 No D1 migration is needed. Older tabs must reload before saving.
+
+`grammarVersion: 8` retains each v7 review date, step and recent history. Steps 0 through 3 still
+schedule the 7-, 21-, 60- and 120-day checks. Step 4 schedules a second 120-day check after 2/3.
+Step 5 records completion, with the completion day in place of a due day. Keeping that record prevents
+a completed topic from being scheduled again as a legacy pass. Existing histories cannot prove which
+past checks were at 120 days, so the new stopping rule applies at the next eligible check.
+No D1 schema migration is required. Older tabs must reload before saving.

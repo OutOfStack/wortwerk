@@ -10,7 +10,8 @@ export function meaningCue(word) {
 // Version 2 adds spaced checks (wordReviews); older tabs must reload before saving.
 // Version 3 schedules checks with FSRS (wordCards), and adds the answer log (answerLog) and
 // scores for optional practice (practice). upgradeProgress in shared/levels.ts converts older progress.
-export const VOCABULARY_VERSION = 3;
+// Version 4 keeps best unit scores alongside the existing practice totals.
+export const VOCABULARY_VERSION = 4;
 export const WORDS = [
   {"id": 0, "de": "der Apfel", "en": "apple", "level": "A1", "topic": "Food", "pos": "noun"},
   {"id": 1, "de": "das Brot", "en": "bread", "level": "A1", "topic": "Food", "pos": "noun"},

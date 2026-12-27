@@ -125,7 +125,7 @@ test('only real recall targets can become log items', () => {
   }
 });
 
-test('two pictures progress from recognition to article, building and typed recall, then rotate', () => {
+test('picture rounds ask about eight distinct nouns and rotate all 250 before repeating', () => {
   assert.deepEqual(PICTURES.slice(0, 2).map(group => group.map(id => WORDS.find(w => w.id === id).de)), [
     ['der Apfel', 'die Birne', 'die Orange', 'die Kartoffel'],
     ['das Fahrrad', 'der Bus', 'das Auto', 'der Zug'],
@@ -134,13 +134,15 @@ test('two pictures progress from recognition to article, building and typed reca
   const ids = PICTURES.flat();
   assert.equal(ids.length, 250);
   assert.equal(new Set(ids).size, ids.length);
-  for (let i = 0; i < ids.length; i += 2) {
+  for (let i = 0; i < ids.length; i += 8) {
     const deck = recallDeck('pictures', log, inOrder);
-    assert.deepEqual(deck, ['pick', 'article', 'build', 'type'].flatMap(step => ids.slice(i, i + 2).map(id => 'pic-' + id + '-' + step)));
+    assert.deepEqual(deck, ['pick','pick','article','article','build','build','type','type'].map(
+      (step, j) => 'pic-' + ids[(i + j) % ids.length] + '-' + step
+    ));
     assert.ok(deck.every(recallLabel));
     log.push(...deck.map(id => attempt('x', id, true)));
   }
-  assert.deepEqual(recallDeck('pictures', log, reversed).slice(0, 2), ['pic-0-pick', 'pic-298-pick']);
+  assert.deepEqual(recallDeck('pictures', log, reversed).slice(0, 2), ['pic-118-pick', 'pic-116-pick']);
 });
 
 test('clues and paired compound steps rotate past recent items, even after a miss', () => {

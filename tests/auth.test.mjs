@@ -15,7 +15,7 @@ const origin = 'https://wortwerk.test';
 const password = 'Blue-Coffee9!';
 // Loading fills missing review records and lesson scores.
 const loaded = saved => ({ wordCards: {}, grammarReviews: {}, lessonBest: {}, ...saved });
-const progress = { xp: 1, xpVersion: 2, vocabularyVersion: 3, knownWordIds: [], answered: 1, correct: 1, wordMastery: { '0': 35 }, grammarVersion: GRAMMAR_VERSION, grammarProgress: {}, streak: 1, sound: true, activity: [1,0,0,0,0,0,0] };
+const progress = { xp: 1, xpVersion: 2, vocabularyVersion: VOCABULARY_VERSION, knownWordIds: [], answered: 1, correct: 1, wordMastery: { '0': 35 }, grammarVersion: GRAMMAR_VERSION, grammarProgress: {}, streak: 1, sound: true, activity: [1,0,0,0,0,0,0] };
 
 async function withAccounts(options, run) {
   const output = await build({ entryPoints: ['tests/auth-worker.ts'], bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022' });
@@ -237,10 +237,16 @@ test('accounts, password policy, protected progress, rate limits and revocable s
     assert.equal((await call('/api/progress', { ...save, revision: 12, progress: { ...upgradedReviews, grammarVersion: 4 } }, a.cookie)).response.status, 409);
 
     // The answer log, grammar reviews and optional practice records are validated like the rest.
-    const logged = { ...upgradedReviews, lessonBest: { neighbours: 3 }, answerLog: [['a1b2c3d4', 29_000_000, 'w', 0, 1, 2], ['a1b2c3d5', 29_000_001, 'g', 'sein', 0, 0],
+    const logged = { ...upgradedReviews, lessonBest: { neighbours: 3, 'unit:cafe': 9 }, answerLog: [['a1b2c3d4', 29_000_000, 'w', 0, 1, 2], ['a1b2c3d5', 29_000_001, 'g', 'sein', 0, 0],
       ['a1b2c3d6', 29_000_002, 'x', 'cafe', 1, 0], ['a1b2c3d7', 29_000_003, 'x', 'cafe-reading', 0, 0]],
       grammarReviews: {}, practice: { dictation: [5, 8, 1], 'unit:cafe': [9, 11, 1] } };
-    for (const grammarVersion of [5, 6]) {
+    const v3 = { ...logged, vocabularyVersion: 3, lessonBest: { neighbours: 3 } };
+    await db.prepare('UPDATE learner_progress SET payload = ? WHERE user_id = ?').bind(JSON.stringify(v3), a.result.user.id).run();
+    const upgradedUnits = (await call('/api/progress', undefined, a.cookie)).result;
+    assert.deepEqual(upgradedUnits.progress, logged);
+    assert.equal(landed(noteSend(null, 11, v3), upgradedUnits), true, 'a lost v3 acknowledgement still matches');
+    assert.equal((await call('/api/progress', { ...save, revision: 12, progress: v3 }, a.cookie)).response.status, 409);
+    for (const grammarVersion of [5, 6, 7]) {
       if (grammarVersion === 6) logged.answerLog.push(
         ['a1b2c3d8', 29_000_004, 'x', 'sentence-100', 1, 0], ['a1b2c3d9', 29_000_005, 'x', 'read:listen-01', 0, 0],
         ['a1b2c3da', 29_000_006, 'x', 'market-1', 1, 0], ['a1b2c3db', 29_000_007, 'x', 'listen-50', 1, 0]);
@@ -261,12 +267,16 @@ test('accounts, password policy, protected progress, rate limits and revocable s
       'clue-kuh', 'join-sonnenbrille', 'join-sonnenbrille-article', 'miss:16', 'article:0', 'fix:sein:1001'];
     logged.answerLog.push(['a1b2c3dc', 29_000_008, 'g', 'sein', 0, 32], ['a1b2c3dd', 29_000_009, 'r', 'sein', 0, 1001],
       ['a1b2c3de', 29_000_010, 's', 'sein', 1, 1001], ...recall.map((id, i) => ['recall' + (10 + i), 29_000_011 + i, 'x', id, 1, 0]));
+    logged.grammarProgress = allRulesProgress.grammarProgress;
+    logged.grammarReviews = { sein: [20400, 5, '111'], present: [20520, 4, '110'] };
     assert.equal((await call('/api/progress', { ...save, revision: 12, progress: logged }, a.cookie)).response.status, 200);
     const current = (await call('/api/progress', undefined, a.cookie)).result;
     assert.deepEqual(current.progress, logged, 'log and practice records survive a reload');
     assert.equal(current.storedHash, undefined);
     for (const invalid of [
       { lessonBest: { neighbours: 4 } },
+      { lessonBest: { 'unit:cafe': 12 } },
+      { lessonBest: { 'unit:unknown': 1 } },
       { lessonBest: { moon: 1 } },
       { answerLog: [logged.answerLog[0], logged.answerLog[0]] },
       { answerLog: [['short', 1, 'w', 0, 1, 0]] },
@@ -290,7 +300,7 @@ test('accounts, password policy, protected progress, rate limits and revocable s
       { wordCards: { '0': [20400, 3, 5, 20395, 1, 1] } },
       { practice: { 'unit:moon': [1, 1, 1] } },
       { practice: { dictation: [9, 8, 1] } },
-      { grammarReviews: { sein: [20400, 9, ''] } },
+      { grammarReviews: { sein: [20400, 6, ''] } },
       { grammarReviews: { sein: [20400, 0, '012'] } },
     ]) assert.equal((await call('/api/progress', { ...save, revision: 13, progress: { ...logged, ...invalid } }, a.cookie)).response.status, 400, JSON.stringify(invalid));
   }));

@@ -20,7 +20,7 @@ type ScheduledCard = {
 };
 
 export const DESIRED_RETENTION = 0.9;
-// Learned words still come back at least once a year.
+// At the one-year interval, reliable words can leave scheduled practice.
 export const MAX_INTERVAL_DAYS = 365;
 // A word counts as retained once FSRS expects it to last a month at 90% recall. Under the old fixed
 // schedule a word became "known" after passing its 21-day check, which maps to a stability of 60 days;
@@ -57,7 +57,10 @@ export function reviewWord(saved: WordCard, today: number, recalled: boolean) {
 }
 
 export const INITIAL_DIFFICULTY = firstCheck(0)[2];
-export const isDue = (saved: WordCard | undefined, today: number) => !!saved && saved[0] <= today;
+// FSRS counts the last learning step as the first success. Require four more successful checks.
+export const isGraduated = (saved: WordCard | undefined) =>
+  !!saved && saved[0] - saved[3] >= MAX_INTERVAL_DAYS && saved[4] - saved[5] >= 5;
+export const isDue = (saved: WordCard | undefined, today: number) => !!saved && !isGraduated(saved) && saved[0] <= today;
 export const isRetained = (saved: WordCard | undefined) => !!saved && saved[1] >= RETAINED_STABILITY;
 
 // Old checks were [due day, step]. The due day is kept exactly. Stability is the interval the step was

@@ -114,11 +114,16 @@ export function personalChallenges(log: LogEntry[] = [], knownIds: string[] = []
 type Shuffle = <T>(items: T[]) => T[];
 export function recallDeck(mode: string, log: LogEntry[] = [], shuffle: Shuffle) {
   const last = new Map<string, number>();
-  log.forEach((entry, i) => { if (entry[2] === 'x') last.set(String(entry[3]), i); });
+  log.forEach((entry, i) => {
+    if (entry[2] !== 'x') return;
+    const id = String(entry[3]);
+    // A picture counts as seen regardless of which question we asked.
+    last.set(id.startsWith('pic-') ? id.slice(0, id.lastIndexOf('-')) : id, i);
+  });
   const fresh = (ids: string[]) => shuffle(ids).sort((a, b) => (last.get(a) ?? -1) - (last.get(b) ?? -1));
   if (mode === 'pictures') {
-    const picks = fresh(PICTURES.flat().map(id => 'pic-' + id + '-pick')).slice(0, 2);
-    return pictureSteps.flatMap(step => picks.map(id => id.replace(/pick$/, step)));
+    const picks = fresh(PICTURES.flat().map(id => 'pic-' + id)).slice(0, 8);
+    return picks.map((id, i) => id + '-' + pictureSteps[Math.floor(i / 2)]);
   }
   if (mode === 'clues') return fresh(CLUES.map(item => item.id)).slice(0, 5);
   if (mode === 'compounds') return fresh(COMPOUNDS.map(item => item.id)).slice(0, 3).flatMap(id => [id, id + '-article']);
