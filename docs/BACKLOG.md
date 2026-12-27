@@ -15,19 +15,9 @@
 
 ## Accounts and platform
 
-### Sign in with Google
-
-**Planned.** Add a Google option on [the sign-in page](../app/sign-in/page.tsx) alongside email and password. Keep guest practice available. A returning learner should see the same saved progress whichever linked method they use.
-
-- Verify Google credentials and protect the sign-in request against CSRF in the Worker. Follow [Google’s server-side verification guide](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). Associate the verified Google subject (`sub`) with one Wortwerk user ID and issue the usual Wortwerk session.
-- For an existing email address, require the learner to authenticate to the existing account before linking. Never merge accounts or import guest progress based on email alone. Preserve the learner’s progress revision and pending drafts.
-- Plan an additive D1 migration for linked identities and Google-only accounts. The [current schema](../db/schema.ts) requires a password hash. Decide how Google-only users can add a password and how to prevent unlinking their last sign-in method.
-- Verify first and returning sign-in, explicit linking, an identity already linked elsewhere, cancellation, invalid credentials, sign-out and switching accounts on a shared device. Include progress isolation and existing password sign-in in regression tests.
-
-### Other account work
-
+- **Google rollout.** [Set the web client ID](cloudflare.md#google-sign-in) and check the real account chooser, cancellation, linking and sign-out on the authorised origins before release. Local regression tests use signed test credentials.
 - **Email verification and password reset.** Define recovery for password accounts and how it interacts with linked sign-in methods.
-- **Account data export and deletion.** Cover progress, linked identities and sessions. Explain what happens to device copies and unsynced drafts.
+- **Account data export.** Include saved progress and explain how to handle unsynced drafts.
 
 ## Speaking and conversation
 
@@ -45,6 +35,9 @@
 
 | Area | Verified behaviour |
 | --- | --- |
+| [Account deletion](cloudflare.md#account-deletion) | Confirm with a password or a fresh Google-only sign-in. Deletion removes the account, all sessions, saved progress and this browser’s account drafts while keeping guest progress. Disconnecting or deleting a linked account requests Google consent revocation. |
+| [Privacy policy](../app/privacy/page.tsx) and [terms of service](../app/terms/page.tsx) | Public pages at `/privacy` and `/terms` are linked from the homepage, sign-in and Help & settings. |
+| [Google sign-in](cloudflare.md#google-sign-in) | Optional Google sign-in and password sign-in share one account. A matching email prompts for the existing password before linking. Google-only learners can add a password before disconnecting Google. |
 | [Shared TypeScript](../shared/browser.ts) | The browser, Worker and tests share typed progress and scoring code. Browser storage and rendering remain in `public/app.js`. |
 | [Draft recovery](progress.md#offline-progress-and-sync-conflicts) | A v5 save with a lost response is recognised after the v6 upgrade only when the original snapshot and next revision match. |
 | [Learning history](../shared/answer-log.ts) | The saved progress snapshot includes an answer log with unique entry IDs and deduplication. |

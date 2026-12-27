@@ -3,6 +3,10 @@
 [Practise German](https://wortwerk.outofstack.dev) in short A1–A2 rounds with English instructions.
 Start as a guest to keep progress on this device, or sign in to sync across devices.
 Guest progress stays separate when you sign in.
+[Google sign-in](docs/cloudflare.md#google-sign-in) is optional. If the email matches a Wortwerk account,
+confirm its password once to use either sign-in method with the same progress.
+Choose **Help and settings → Delete account** to permanently remove your account and saved progress.
+Guest progress stays on this device.
 
 ![Wortwerk’s Today screen showing a four-minute German practice plan, a seven-day streak and six everyday lessons](docs/wortwerk-today.png)
 

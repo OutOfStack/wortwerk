@@ -15,6 +15,13 @@
       "when": 1789928911235,
       "tag": "0001_confused_ken_ellis",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798375129787,
+      "tag": "0002_google_sign_in",
+      "breakpoints": true
     }
   ]
 }

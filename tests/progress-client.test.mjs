@@ -269,6 +269,32 @@ function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {},
   return { evaluate: code => vm.runInContext(code, context), elements, storage };
 }
 
+test('deletion removes only matching offline copies, drafts and unfinished rounds', async () => {
+  const app = boot(async path => response(path === '/api/auth/me' ? { user } : { userId: user.id, progress: null, revision: 0 }));
+  await settle();
+  app.elements.get('#helpBtn').onclick();
+  assert.match(app.elements.get('#content').innerHTML, /href="\/sign-in\?delete">Delete account/);
+  const mine = JSON.stringify({ account: user, dirty: true });
+  const other = JSON.stringify({ account: { id: 'other' }, dirty: true });
+  const pointer = 'wortwerk-account-draft:first';
+  const keep = new Map([
+    ['wortwerk-guest-progress', app.storage.get('wortwerk-guest-progress')],
+    ['wortwerk-session:guest', 'guest'], ['wortwerk-session:other', 'other'],
+    ['wortwerk-account-draft:other', other],
+  ]);
+  for (const [key, value] of keep) app.storage.set(key, value);
+  for (const key of [pointer, 'wortwerk-account-draft:second', 'wortwerk-account-progress', 'wortwerk-session:' + user.id]) {
+    app.storage.set(key, mine);
+  }
+  const tab = new Map([['wortwerk-active-draft', pointer]]);
+  const browser = { localStorage: app.evaluate('localStorage'), sessionStorage: { getItem: k => tab.get(k), removeItem: k => tab.delete(k) } };
+  assert.equal(learning.clearAccountData(user.id, browser), true);
+  assert.equal(tab.size, 0);
+  for (const [key, value] of keep) assert.equal(app.storage.get(key), value);
+  assert.deepEqual([...app.storage.keys()].filter(k => k.startsWith('wortwerk-account-')), ['wortwerk-account-draft:other']);
+  assert.equal(app.storage.has('wortwerk-session:' + user.id), false);
+});
+
 test('large progress saves avoid the browser keepalive body limit', async () => {
   const posts = [];
   const app = boot(async (path, init) => {
@@ -2588,6 +2614,8 @@ test('Help and settings sit in the top bar and the tab bar keeps four destinatio
   app.elements.get('#helpBtn').onclick();
   const html = app.elements.get('#content').innerHTML;
   assert.match(html, /Help &amp; settings/);
+  assert.ok(html.includes('href="/privacy">Privacy policy</a>'));
+  assert.ok(html.includes('href="/terms">Terms of service</a>'));
   assert.match(html, /id="soundSetting"/);
   assert.match(html, /data-default-input="type"/);
   app.evaluate("startRule('sein')");

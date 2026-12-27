@@ -7,6 +7,8 @@ export const database = config.d1_databases?.find((db: { binding: string }) => d
 if (!database) throw new Error("Missing DB binding in wrangler.jsonc.");
 export const workerName = config.name;
 
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+
 export default defineConfig({
   worker: {
     name: workerName,
@@ -14,6 +16,7 @@ export default defineConfig({
     compatibilityDate: config.compatibility_date,
     compatibilityFlags: config.compatibility_flags,
     env: {
+      ...(googleClientId ? { GOOGLE_CLIENT_ID: bindings.text(googleClientId) } : {}),
       [database.binding]: bindings.d1({ id: database.database_id, name: database.database_name }),
     },
     observability: {

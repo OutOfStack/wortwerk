@@ -1,3 +1,4 @@
+export * from './account-storage.ts';
 export * from './answer-log.ts';
 export * from './grammar-progress.ts';
 export * from './levels.ts';
