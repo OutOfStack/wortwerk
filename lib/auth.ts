@@ -54,20 +54,28 @@ export function failure(error: unknown) {
 }
 
 function cookieToken(headers: Headers, local = false) {
+  return readToken(headers, local ? LOCAL_COOKIE : COOKIE);
+}
+
+export function readToken(headers: Headers, name: string) {
   const cookies = (headers.get('cookie') || '').split(';').map(c => c.trim());
-  const name = local ? LOCAL_COOKIE : COOKIE;
   const matches = cookies.filter(c => c.startsWith(`${name}=`));
   if (matches.length !== 1) return null;
   const token = matches[0].slice(name.length + 1);
   return /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
 
-export async function getUser(db: D1Database, request: Request): Promise<User | null> {
+export function sessionHash(request: Request) {
   const token = cookieToken(request.headers, isLocal(request));
-  if (!token) return null;
+  return token ? digest(token) : null;
+}
+
+export async function getUser(db: D1Database, request: Request): Promise<User | null> {
+  const hash = sessionHash(request);
+  if (!hash) return null;
   return db.prepare(`SELECT u.id, u.email FROM auth_sessions s
     JOIN auth_users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`)
-    .bind(digest(token), Date.now()).first<User>();
+    .bind(hash, Date.now()).first<User>();
 }
 
 function cookie(request: Request, token: string, seconds: number) {
@@ -92,14 +100,16 @@ export async function endSession(db: D1Database, request: Request) {
   return cookie(request, '', 0);
 }
 
-export async function rateLimit(db: D1Database, request: Request, email: string, signup: boolean) {
+export async function rateLimit(db: D1Database, request: Request, email: string | null, signup: boolean) {
   // CF overwrites CF-Connecting-IP. Never trust X-Forwarded-For from callers.
   const ip = request.headers.get('cf-connecting-ip') || 'local';
   const now = Date.now();
   const window = 15 * 60 * 1000;
   const keys = [
-    { key: digest(`ip:${ip}`), limit: 30 },
-    { key: digest(`email:${email}`), limit: 10 },
+    // Limit unverified Google credentials separately. Verified signups and password
+    // confirmations still go through the shared account limits below.
+    { key: digest(email ? `ip:${ip}` : `google-ip:${ip}`), limit: 30 },
+    ...(email ? [{ key: digest(`email:${email}`), limit: 10 }] : []),
     ...(signup ? [{ key: digest(`signup:${ip}`), limit: 5 }] : []),
   ];
   const results = await db.batch<{ attempts: number }>(keys.map(({ key }) => db.prepare(`

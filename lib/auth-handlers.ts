@@ -1,11 +1,15 @@
+import { googleAuth } from './google-auth';
 import { randomUUID } from 'node:crypto';
 import { createSession, endSession, failure, getUser, guardMutation, HttpError, json, rateLimit, readJson } from './auth';
 import { hashPassword, normalizeEmail, PASSWORD_HELP, validPassword, verifyPassword } from './password';
 
-export async function authPost(db: D1Database, request: Request, action: string) {
+export async function authPost(db: D1Database, request: Request, action: string, googleClientId?: string) {
   try {
     guardMutation(request);
     if (action === 'logout') return json({ signedOut: true }, 200, { 'Set-Cookie': await endSession(db, request) });
+    if (['google-options', 'google', 'link-google', 'add-password', 'unlink-google'].includes(action)) {
+      return await googleAuth(db, request, action, googleClientId);
+    }
     if (!['login', 'register'].includes(action)) throw new HttpError(404, 'Not found.');
     const input = await readJson(request) as Record<string, unknown> | null;
     const email = normalizeEmail(input?.email);

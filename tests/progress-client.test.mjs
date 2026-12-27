@@ -2588,6 +2588,8 @@ test('Help and settings sit in the top bar and the tab bar keeps four destinatio
   app.elements.get('#helpBtn').onclick();
   const html = app.elements.get('#content').innerHTML;
   assert.match(html, /Help &amp; settings/);
+  assert.ok(html.includes('href="/privacy">Privacy policy</a>'));
+  assert.ok(html.includes('href="/terms">Terms of service</a>'));
   assert.match(html, /id="soundSetting"/);
   assert.match(html, /data-default-input="type"/);
   app.evaluate("startRule('sein')");
