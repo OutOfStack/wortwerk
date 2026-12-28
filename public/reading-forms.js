@@ -33,9 +33,10 @@ export const READING_FORMS = {
 export const READING_SENSES = {
   sunday: { isst: 74 },
   berlin: { teilte: null },
+  platform: { auf: null },
   cinema: { karten: null, läuft: null, möchten: null },
   parcel: { ihr: null },
-  picnic: { morgen: 275, ihr: null, möchte: null },
+  picnic: { morgen: 275, ihr: null, möchte: null, wie: null },
   unity: { geteilt: null },
   filter: { ihr: null, boden: null },
   training: { praxis: null },

@@ -64,6 +64,7 @@ export const LESSONS = {
   title:'German in Switzerland', icon:'Travel', description:'A2 · Spoken dialects and written German',
   text:'In der Schweiz gibt es vier Landessprachen. In der Deutschschweiz sprechen viele Menschen im Alltag Schweizerdeutsch. Das klingt in Bern anders als in Zürich. In Zeitungen liest man meistens Standarddeutsch.',
   gloss:[
+   ['es gibt', 'there are', 'es gibt'],
    ['im Alltag', 'in everyday life', 'im', 'alltag'],
    ['Schweizerdeutsch', 'Swiss German', 'schweizerdeutsch'],
    ['Standarddeutsch', 'Standard German', 'standarddeutsch'],

@@ -17,6 +17,7 @@ export const READINGS = {
   title:'A change at the station', icon:'Travel', level:'A1', topic:'Everyday', description:'A1 · A message for a friend',
   text:'Ben wartet auf den Zug nach Köln. Er steht an Gleis drei. Heute fährt der Zug aber von Gleis fünf ab. Ben schreibt seiner Freundin eine Nachricht. Dann geht er zu Gleis fünf.',
   gloss:[
+   ['warten auf', 'to wait for', 'wartet', 'auf'],
    ['das Gleis', 'track', 'gleis'],
    ['abfahren', 'to depart', 'abfahren'],
    ['seiner', 'his', 'seiner'],
@@ -103,7 +104,7 @@ export const READINGS = {
   text:'Zum Geburtstag möchte Kim mit Freunden am See feiern. Am Morgen regnet es so stark, dass Kim das Picknick absagt.\n\nZum Glück hat ihr Bruder eine Idee. Er stellt einen großen Tisch ins Wohnzimmer. Die Gäste bringen wie geplant Salat und Brot mit. Am Ende tanzen alle in der Küche.',
   gloss:[
    ['absagen', 'to cancel', 'absagt'],
-   ['zum Glück', 'luckily', 'zum', 'glück'],
+   ['zum Glück', 'luckily', 'zum glück'],
    ['wie geplant', 'as planned', 'wie', 'geplant'],
    ['ihr', 'her', 'ihr'],
    ['möchte', 'would like', 'möchte'],
@@ -148,6 +149,7 @@ export const READINGS = {
   title:'A sweet surprise', icon:'Food', level:'A1', topic:'Culture', description:'A1 · A summer dish in Austria',
   text:'In Österreich heißen Aprikosen auch Marillen. Im Sommer gibt es dort Marillenknödel. In jedem Knödel steckt eine ganze Aprikose. Die Knödel gibt es als Hauptgericht oder als Nachtisch.',
   gloss:[
+   ['es gibt', 'you can get', 'es gibt'],
    ['die Aprikose', 'apricot', 'aprikose', 'aprikosen'],
    ['der Knödel', 'dumpling', 'knödel'],
    ['das Hauptgericht', 'main course', 'hauptgericht'],
@@ -166,6 +168,7 @@ export const READINGS = {
   title:'A ride above the water', icon:'Travel', level:'A1', topic:'Culture', description:'A1 · An unusual train in Wuppertal',
   text:'In Wuppertal gibt es eine Schwebebahn. Die Wagen hängen hoch in der Luft. In Vohwinkel fährt die Bahn über der Straße. Dann fährt sie über einem Fluss. Er heißt Wupper.',
   gloss:[
+   ['es gibt', 'there is', 'es gibt'],
    ['die Schwebebahn', 'suspension railway', 'schwebebahn'],
    ['hängen', 'to hang', 'hängen'],
   ],
@@ -181,6 +184,7 @@ export const READINGS = {
   title:'Reading the signs', icon:'Prepositions', level:'A1', topic:'Culture', description:'A1 · Languages in South Tyrol',
   text:'Südtirol liegt in Italien. Dort gibt es drei Amtssprachen. Das sind Deutsch, Italienisch und Ladinisch. Auf vielen Straßenschildern stehen Wörter in zwei Sprachen. Manchmal sind es sogar drei.',
   gloss:[
+   ['es gibt', 'there are', 'es gibt'],
    ['die Amtssprache', 'official language', 'amtssprachen'],
    ['das Straßenschild', 'street sign', 'straßenschildern'],
    ['Italienisch', 'Italian', 'italienisch'],
@@ -197,6 +201,7 @@ export const READINGS = {
   title:'A bell at midnight', icon:'Time', level:'A2', topic:'Culture', description:'A2 · German reunification in 1990',
   text:'Viele Jahre lang war Deutschland geteilt. Am 3. Oktober 1990 wurden die beiden deutschen Staaten wieder ein Land.\n\nIn Berlin feierten viele Menschen vor dem Reichstag die deutsche Einheit. Um Mitternacht hörten sie die Freiheitsglocke. Über dem Reichstag gab es ein Feuerwerk.',
   gloss:[
+   ['es gab', 'there was', 'es gab'],
    ['geteilt', 'divided', 'geteilt'],
    ['die Einheit', 'unity', 'einheit'],
    ['das Feuerwerk', 'fireworks', 'feuerwerk'],

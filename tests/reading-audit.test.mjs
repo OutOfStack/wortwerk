@@ -87,6 +87,31 @@ test('reviewed meanings use card identity and do not transfer unrelated senses',
   assert.equal(known('cinema', 'Karten läuft möchten', 1289, 768, 846), 0);
 });
 
+test('geben and spatial auf do not qualify the river or platform readings at 95%', () => {
+  for (const id of ['swiss', 'dumplings', 'river', 'signs', 'unity']) {
+    assert.equal(readingCoverage(passage(id), new Set([848])).matched, 0, id);
+  }
+  assert.equal(readingCoverage(passage('platform'), new Set([934])).matched, 0);
+  assert.deepEqual(readingUnits('Es gibt Brot. Es gab Wasser.'), ['es gibt', 'brot', 'es gab', 'wasser']);
+  assert.equal(score('Ben gibt Mia Brot.', ['geben', 'brot']), 1);
+  assert.equal(score('Auf dem Tisch.', ['auf', 'tisch']), 1);
+  for (const id of ['river', 'platform']) {
+    assert.equal(practiceChoices([passage(id)], 'reading', [], all)[0].reason, 'fallback', id);
+  }
+});
+
+test('the picnic gloss helps only with zum Glück, leaving Zum Geburtstag unassisted', () => {
+  const picnic = passage('picnic');
+  assert.equal(readingCoverage(picnic, new Set([1062])).matched, 0, 'wie means as here, not how');
+  const withoutZu = new Set(all);
+  withoutZu.delete(950);
+  const { unknown, assisted } = readingCoverage(picnic, withoutZu);
+  assert.ok(unknown.includes('zum'));
+  assert.ok(!assisted.includes('zum'));
+  assert.ok(assisted.includes('zum glück'));
+  assert.equal(readingCoverage(picnic, all).supportedCoverage, 1);
+});
+
 test('each gloss and sense refers to actual units, and each form maps to a catalogue key', () => {
   const keys = knownKeys(all);
   for (const [form, key] of Object.entries(READING_FORMS)) {
@@ -138,11 +163,11 @@ test('gloss support is local, counts repeated unknowns and never double counts a
 
 test('all twenty texts have reviewed denominators, learned counts and help-only counts', () => {
   const expected = {
-    neighbours: [25, 23, 2], berlin: [28, 26, 2], swiss: [23, 21, 2], sunday: [29, 28, 1],
-    market: [19, 19, 0], platform: [26, 25, 1], scarf: [24, 23, 1], cat: [24, 23, 1],
-    park: [25, 24, 0], cinema: [36, 33, 3], parcel: [35, 34, 1], picnic: [42, 40, 2],
-    shift: [44, 43, 1], states: [16, 15, 1], dumplings: [25, 23, 1], river: [21, 20, 1],
-    signs: [25, 23, 1], unity: [29, 25, 4], filter: [38, 32, 5], training: [43, 40, 3],
+    neighbours: [25, 23, 2], berlin: [28, 26, 2], swiss: [22, 19, 3], sunday: [29, 28, 1],
+    market: [19, 19, 0], platform: [26, 24, 2], scarf: [24, 23, 1], cat: [24, 23, 1],
+    park: [25, 24, 0], cinema: [36, 33, 3], parcel: [35, 34, 1], picnic: [41, 37, 4],
+    shift: [44, 43, 1], states: [16, 15, 1], dumplings: [23, 19, 3], river: [20, 18, 2],
+    signs: [24, 21, 2], unity: [28, 23, 5], filter: [38, 32, 5], training: [43, 40, 3],
   };
   assert.deepEqual(new Set(BANKS.reading.map(p => p.id)), new Set(Object.keys(expected)));
   for (const p of BANKS.reading) {

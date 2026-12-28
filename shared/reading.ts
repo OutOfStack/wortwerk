@@ -31,6 +31,14 @@ const splitVerbs: Record<string, [string, string]> = {
   bringt: ['mit', 'mitbringen'], bringen: ['mit', 'mitbringen'], hat: ['dabei', 'dabeihaben'],
 };
 
+// Score these expressions as a whole so their meanings and glosses stay local.
+const expressions: Record<string, string> = {
+  'treffen sich': 'sich treffen', 'sich treffen': 'sich treffen',
+  'öffnete sich': 'sich öffnen', 'sich öffnen': 'sich öffnen',
+  'gibt es': 'es gibt', 'es gibt': 'es gibt', 'gab es': 'es gab', 'es gab': 'es gab',
+  'zum glück': 'zum glück',
+};
+
 export function readingUnits(text: string) {
   const units: string[] = [];
   const tokens = text.normalize('NFC').toLowerCase()
@@ -51,9 +59,9 @@ export function readingUnits(text: string) {
       continue;
     }
     if (READING_NAMES.has(word) || READING_ARTICLES.has(word)) continue;
-    if ((next === 'sich' && (word === 'treffen' || word === 'öffnete')) ||
-        (word === 'sich' && (next === 'treffen' || next === 'öffnen'))) {
-      units.push(word === 'treffen' || next === 'treffen' ? 'sich treffen' : 'sich öffnen');
+    const expression = expressions[word + ' ' + next];
+    if (expression) {
+      units.push(expression);
       i++;
       continue;
     }

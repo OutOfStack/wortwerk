@@ -355,8 +355,8 @@ rounds use the IDs of learned and manually marked-known words in the current acc
   familiarity qualifies a fresh reading for the 98% or 95% preference.
 
 The [scorer](../shared/reading.ts) normalizes Unicode, excludes listed names and
-standalone articles and counts reviewed expressions such as *treffen sich* as one
-unit. Counts include repetitions. The [mapping](../public/reading-forms.js) uses
+standalone articles and counts reviewed expressions such as *treffen sich*, *es gibt*
+and *zum Glück* as one unit each. Counts include repetitions. The [mapping](../public/reading-forms.js) uses
 card IDs to resolve ambiguities. A null override means the card teaches a different
 sense. Grammar scores never mark vocabulary as learned. Reading help does not
 write progress. Normal answers still earn optional practice XP.
@@ -364,15 +364,16 @@ write progress. Normal answers still earn optional practice XP.
 Each gloss row contains a German label, an English explanation and one or more
 lowercase units from the passage after joining expressions, before lemmatization.
 The same row drives rendering and support. A target covers all occurrences of that
-unit in that passage. Review repeated meanings when editing text. Keep the typed
+unit in that passage. Target an idiom as a whole so help for *zum Glück* does
+not also cover *zum* in *zum Geburtstag*. Keep the typed
 answer out of the vocabulary hints. Run `node --test tests/reading-audit.test.mjs`
 after editing readings, glossary rows, form mappings or the vocabulary.
 
 | All cards learned | At least 95% | At least 98% |
 | --- | ---: | ---: |
-| Familiarity | 10/20 | 1/20 |
+| Familiarity | 7/20 | 1/20 |
 | Supported coverage | 20/20 | 16/20 |
 
-Of the 577 scored units, 540 match a learned card, 33 more have help and four
+Of the 570 scored units, 524 match a learned card, 42 more have help and four
 remain unsupported. Short passages magnify a single missed word. These are
 estimates for content selection, not measures of learner comprehension.
