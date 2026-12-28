@@ -1,7 +1,8 @@
 import { BANKS, EXERCISES, type Bank, type PracticeEntry } from './practice.ts';
 import { LOG_DAYS, entriesBetween, type LogEntry } from './answer-log.ts';
 import { recallLabel } from './recall.ts';
-import { READING_ARTICLES, READING_FORMS, READING_NAMES } from '../public/reading-forms.js';
+import { familiarity, knownKeys, readingCoverage } from './reading.ts';
+export { familiarity, readingCoverage } from './reading.ts';
 
 export function practicePool(bank: Bank, level?: string, topic?: string) {
   return BANKS[bank].filter(item => (!level || level === item.level) && (!topic || topic === item.topic));
@@ -27,21 +28,9 @@ export function practiceResults(log?: readonly LogEntry[]) {
   return counts;
 }
 
-const forms: Readonly<Record<string, string>> = READING_FORMS;
-export function familiarity(text: string, known: ReadonlySet<string>) {
-  // Match the reviewed split verbs before scoring, so ruft … an and ruft Mimi stay distinct.
-  const joined = text.toLowerCase()
-    .replace(/\bsteht\b([^.!?,]*) auf(?=[.!?,]|$)/gu, 'aufstehen$1')
-    .replace(/\bfährt\b([^.!?,]*) ab(?=[.!?,]|$)/gu, 'abfahren$1')
-    .replace(/\bruft\b([^.!?,]*) an(?=[.!?,]|$)/gu, 'anrufen$1')
-    .replace(/\bbring(?:t|en)\b([^.!?,]*) mit(?=[.!?,]|$)/gu, 'mitbringen$1');
-  const words = (joined.match(/\p{L}+/gu) || []).filter(word => !READING_NAMES.has(word) && !READING_ARTICLES.has(word));
-  return words.filter(word => known.has(forms[word] || word.replace(/ß/g, 'ss'))).length / (words.length || 1);
-}
-
 // The caller shuffles the pool first, so ties vary. A passage is one indivisible pick.
-export function selectPractice(pool: readonly PracticeEntry[], bank: Bank, log: readonly LogEntry[] = [],
-  known: ReadonlySet<string> = new Set(), now = Date.now()) {
+export function practiceChoices(pool: readonly PracticeEntry[], bank: Bank, log: readonly LogEntry[] = [],
+  learned: ReadonlySet<number> = new Set(), now = Date.now()) {
   const reading = bank === 'reading', size = reading ? 1 : 6;
   const last = new Map<string, { index: number; missed: boolean }>();
   const answers: number[] = [];
@@ -63,32 +52,45 @@ export function selectPractice(pool: readonly PracticeEntry[], bank: Bank, log: 
   }
   const recent = answers.slice(-20);
   const accuracy = recent.length >= 5 ? recent.reduce((sum, ok) => sum + ok, 0) / recent.length : 0;
+  const known = reading ? new Set<string>() : knownKeys(learned);
   const ranked = pool.map(entry => {
     const items = 'items' in entry ? entry.items : [entry];
     const attempts = items.map(item => last.get(item.id)).filter(a => a !== undefined);
     const seen = Math.max(-1, ...attempts.map(a => a.index));
     const missed = attempts.some(a => a.missed);
-    const coverage = known.size ? familiarity('text' in entry ? entry.text : entry.de, known) : 0;
-    return { entry, seen, missed, coverage };
+    const scores = 'text' in entry ? readingCoverage(entry, learned) : null;
+    const coverage = scores?.familiarity ?? ('de' in entry && known.size ? familiarity(entry.de, known) : 0);
+    return { entry, seen, missed, coverage, supported: scores?.supportedCoverage ?? coverage };
   });
   // Rotate recent misses oldest first so using a transcript gives other misses a turn.
-  ranked.sort((a, b) => a.seen - b.seen || b.coverage - a.coverage);
+  ranked.sort((a, b) => a.seen - b.seen || b.coverage - a.coverage || b.supported - a.supported);
   const misses = ranked.filter(r => r.missed && (!reading || r.seen < index));
   const picks = misses.slice(0, reading ? 1 : 2);
+  const choices = picks.map(({ entry }) => ({ entry, reason: 'review-miss' }));
   const rest = ranked.filter(r => !picks.includes(r));
   // Prefer a fresh example over repeating an easier one. Explicit A2 pools always work.
   const harder = reading ? Number(accuracy >= 0.8) : accuracy >= 0.8 ? 3 : accuracy >= 0.6 ? 1 : 0;
   while (picks.length < size && rest.length) {
     const fresh = rest[0].seen === -1;
     let candidates = fresh ? rest.filter(r => r.seen === -1) : rest.slice(0, 1);
+    let reason = fresh ? 'fresh' : 'oldest';
     if (reading && fresh) {
       const target = candidates[0].coverage >= 0.98 ? 0.98 : candidates[0].coverage >= 0.95 ? 0.95 : 0;
+      reason = target === 0.98 ? 'fresh-at-98' : target === 0.95 ? 'fresh-at-95' : 'fallback';
       candidates = candidates.filter(r => r.coverage >= target);
+      // Within a qualifying band prefer fewer unsupported words. Below 95%
+      // retain the familiarity order, using help only to break ties.
+      if (target) candidates.sort((a, b) => b.supported - a.supported);
     }
     const level = picks.filter(r => r.entry.level === 'A2').length < harder ? 'A2' : 'A1';
     const pick = candidates.find(r => r.entry.level === level) || candidates[0];
     picks.push(pick);
+    choices.push({ entry: pick.entry, reason });
     rest.splice(rest.indexOf(pick), 1);
   }
-  return picks.map(r => r.entry);
+  return choices;
+}
+
+export function selectPractice(...args: Parameters<typeof practiceChoices>) {
+  return practiceChoices(...args).map(choice => choice.entry);
 }

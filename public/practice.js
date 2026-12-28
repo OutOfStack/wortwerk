@@ -1,6 +1,7 @@
 import { READINGS } from './practice-readings.js';
 
 // These fixed lessons keep their original scores and order. IDs are permanent. Evidence is a literal span of the passage.
+// Each gloss row contains the German label, English help and the exact reading units it covers.
 export const LESSONS = {
  cafe: {
   title:'Listen and understand', icon:'Food', description:'At the café · hear an order, catch a detail and reply',
@@ -31,7 +32,10 @@ export const LESSONS = {
   level:'A1', topic:'Culture', checked:'2026-12-26',
   title:'New neighbours', icon:'Home', description:'A1 · A German housewarming tradition',
   text:'Lea und Sam sind neu im Haus. Ihre Nachbarin kommt zu Besuch. Sie bringt Brot und Salz mit. Das ist ein alter Brauch. Sie wünscht den beiden Glück im neuen Zuhause.',
-  gloss:'der Brauch · custom', followUp:'Greet a new neighbour. Try “Willkommen im Haus!”',
+  gloss:[
+   ['der Brauch', 'custom', 'brauch'],
+   ['ihre', 'their', 'ihre'],
+  ], followUp:'Greet a new neighbour. Try “Willkommen im Haus!”',
   source:'German Commission for UNESCO', url:'https://www.unesco.de/staette/deutsche-brotkultur/',
   items:[
    {id:'neighbours-1', task:'Wer kommt zu Besuch?', answer:'Die Nachbarin', options:['Der Vermieter','Die Schwester'], evidence:'Ihre Nachbarin kommt zu Besuch.', en:'Their neighbour comes to visit.', why:'Zu Besuch kommen means to come for a visit.'},
@@ -43,7 +47,11 @@ export const LESSONS = {
   level:'A2', topic:'Culture', checked:'2026-12-26',
   title:'One evening in Berlin', icon:'City', description:'A2 · The border opens in 1989',
   text:'Viele Jahre lang teilte eine Mauer Berlin. Am Abend des 9. November 1989 kamen viele Menschen aus Ost-Berlin zur Bornholmer Straße. Sie wollten nach West-Berlin. Noch am selben Abend öffnete sich dort die Grenze. Die Menschen gingen über die Brücke.',
-  gloss:'die Grenze · border · die Brücke · bridge', followUp:'Retell the evening in order. Start with “Zuerst kamen die Menschen …”, then use “danach” and “zum Schluss”.',
+  gloss:[
+   ['die Grenze', 'border', 'grenze'],
+   ['teilte', 'divided', 'teilte'],
+   ['am selben Abend', 'that same evening', 'selben'],
+  ], followUp:'Retell the evening in order. Start with “Zuerst kamen die Menschen …”, then use “danach” and “zum Schluss”.',
   source:'City of Berlin', url:'https://www.berlin.de/landesdenkmalamt/denkmale/highlight-berliner-mauer/mauer-denkmale/bornholmer-strasse-647238.php',
   items:[
    {id:'berlin-1', task:'Wohin wollten die Menschen?', answer:'Nach West-Berlin', options:['Nach Ost-Berlin','Nach Hamburg'], evidence:'Sie wollten nach West-Berlin.', en:'They wanted to go to West Berlin.', why:'Nach gives the destination. Aus gives the starting point.'},
@@ -55,7 +63,12 @@ export const LESSONS = {
   level:'A2', topic:'Culture', checked:'2026-12-26',
   title:'German in Switzerland', icon:'Travel', description:'A2 · Spoken dialects and written German',
   text:'In der Schweiz gibt es vier Landessprachen. In der Deutschschweiz sprechen viele Menschen im Alltag Schweizerdeutsch. Das klingt in Bern anders als in Zürich. In Zeitungen liest man meistens Standarddeutsch.',
-  gloss:'im Alltag · in everyday life', followUp:'Which languages do you hear where you live? Finish “In meiner Stadt hört man oft …”',
+  gloss:[
+   ['es gibt', 'there are', 'es gibt'],
+   ['im Alltag', 'in everyday life', 'im', 'alltag'],
+   ['Schweizerdeutsch', 'Swiss German', 'schweizerdeutsch'],
+   ['Standarddeutsch', 'Standard German', 'standarddeutsch'],
+  ], followUp:'Which languages do you hear where you live? Finish “In meiner Stadt hört man oft …”',
   source:'Swiss Federal Department of Foreign Affairs', url:'https://www.aboutswitzerland.eda.admin.ch/en/languages-and-dialects',
   items:[
    {id:'swiss-1', task:'Was sprechen viele Menschen in der Deutschschweiz im Alltag?', answer:'Schweizerdeutsch', options:['Französisch','Italienisch'], evidence:'In der Deutschschweiz sprechen viele Menschen im Alltag Schweizerdeutsch.', en:'Many people in German-speaking Switzerland speak Swiss German in everyday life.', why:'Schweizerdeutsch covers several dialects. They sound different from place to place.'},
@@ -67,7 +80,10 @@ export const LESSONS = {
   level:'A1', topic:'Everyday',
   title:'Sunday breakfast', icon:'Time', description:'A1 · A slow morning with Anna’s family',
   text:'Anna steht normalerweise um sieben Uhr auf. Heute ist Sonntag. Sie bleibt bis neun Uhr im Bett. Dann frühstückt sie mit ihrer Familie. Sie isst Brot mit Honig und trinkt Tee.',
-  gloss:'bleiben · to stay', followUp:'Describe your breakfast. Start with “Zum Frühstück esse ich …”',
+  gloss:[
+   ['bleiben', 'to stay', 'bleibt'],
+   ['ihrer', 'her', 'ihrer'],
+  ], followUp:'Describe your breakfast. Start with “Zum Frühstück esse ich …”',
   items:[
    {id:'sunday-1', task:'Wann steht Anna heute auf?', answer:'Um neun Uhr', options:['Um sieben Uhr','Um acht Uhr'], evidence:'Sie bleibt bis neun Uhr im Bett.', en:'She stays in bed until nine.', why:'Bis means until. Sunday is different from her usual routine.'},
    {id:'sunday-2', task:'Mit wem frühstückt Anna?', answer:'Mit ihrer Familie', options:['Mit Freunden','Mit ihrer Nachbarin'], evidence:'Dann frühstückt sie mit ihrer Familie.', en:'Then she has breakfast with her family.', why:'Mit wem asks who is with her.'},

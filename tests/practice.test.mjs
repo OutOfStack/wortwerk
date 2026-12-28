@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { LESSONS } from '../public/practice.js';
 import { BANKS, EXERCISES } from '../shared/practice.ts';
-import { familiarity, practicePool, practiceResults, selectPractice } from '../shared/practice-selection.ts';
+import { familiarity, readingCoverage, practicePool, practiceResults, selectPractice } from '../shared/practice-selection.ts';
 import { LOG_DAYS, logEntry } from '../shared/answer-log.ts';
 import { WORDS } from '../public/vocabulary.js';
 import { germanKey } from '../public/units.js';
@@ -115,13 +115,13 @@ test('after a long break, expired answers affect neither stats nor selection bef
 
 test('familiarity matches inflections, keeps unknown words and prefers a 98% passage', () => {
   assert.equal(familiarity('Mia kauft einen Apfel.', new Set(['kaufen'])), 0.5);
-  const known = new Set(WORDS.map(word => word.de.toLowerCase().replace(/^(der|die|das) /, '').replaceAll('ß', 'ss')));
+  const known = new Set(WORDS.map(word => word.id));
   const pool = practicePool('reading', 'A1', 'Everyday');
   const [best] = selectPractice(pool, 'reading', [], known);
-  assert.ok(familiarity(best.text, known) >= 0.98);
+  assert.ok(readingCoverage(best, known).familiarity >= 0.98);
   const [next] = selectPractice(pool, 'reading', best.items.map(item => attempt(item.id)), known);
   assert.notEqual(best.id, next.id);
-  assert.ok(familiarity(next.text, known) >= 0.95);
+  assert.ok(readingCoverage(next, known).familiarity >= 0.95);
 });
 
 test('familiarity recognises the split verbs in the passages without mixing up their base verbs', () => {
