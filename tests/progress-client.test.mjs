@@ -2924,3 +2924,18 @@ test('Help and settings sit in the top bar and the tab bar keeps four destinatio
   assert.match(practice, /role="progressbar" aria-label="This round"/);
   assert.match(practice, /<span class="meter-label">Topic score<\/span>/, 'the topic meter is labelled apart from the round meter');
 });
+
+test('reading help renders just its labels and translations without awarding progress', async () => {
+  const app = boot(async () => response({ user: null }), empty());
+  await settle();
+  const snapshot = () => app.evaluate('JSON.stringify([state.xp,state.knownWordIds,state.wordCards,state.wordCorrectCounts,state.grammarProgress,state.practice])');
+  const before = snapshot();
+  for (const [id, lesson] of Object.entries(LESSONS)) {
+    if (!lesson.text) continue;
+    app.evaluate(`startExtra('${id}')`);
+    const html = app.elements.get('#content').innerHTML;
+    for (const [de, en] of lesson.gloss) assert.ok(html.includes(de + ' · ' + en), id);
+    assert.doesNotMatch(html, /tickets · karten/);
+  }
+  assert.equal(snapshot(), before);
+});

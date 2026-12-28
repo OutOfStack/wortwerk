@@ -1505,7 +1505,7 @@ function renderRecall(){
 function startPractice(filters){
  const {bank,level,topic}=filters;
  const pool=shuffle(practicePool(bank,level,topic));
- const known=new Set(WORDS.filter(w=>isWordKnown(w)||isWordLearned(w)).map(w=>normaliseWord(w.de)));
+ const known=new Set(WORDS.filter(w=>isWordKnown(w)||isWordLearned(w)).map(w=>w.id));
  const picks=selectPractice(pool,bank,state.answerLog,known);
  if(!picks.length)return renderToday();
  if(bank==='reading')return startExtra(picks[0].id,filters);
@@ -1598,7 +1598,8 @@ function renderExtra(){
  if(lesson.text){
   const source=lesson.url?` · <a href="${esc(lesson.url)}" target="_blank" rel="noopener noreferrer">${esc(lesson.source)}</a>`:'';
   const fiction=lesson.topic==='Everyday'||session.lesson==='neighbours'?' · Fictional scene':'';
-  body+=`<article class="passage"><p lang="de" id="passage">${esc(lesson.text)}</p><small>${esc(lesson.gloss)}${fiction}${source}</small> ${speakButton(lesson.text)}</article>`;
+  const help=lesson.gloss.map(([de,en])=>de+' · '+en).join(' · ');
+  body+=`<article class="passage"><p lang="de" id="passage">${esc(lesson.text)}</p><small>${esc(help)}${fiction}${source}</small> ${speakButton(lesson.text)}</article>`;
  }
  if(clip)body+=listeningControls('Read instead',clip<=6)+'<div class="passage" id="transcript" lang="de" hidden></div>';
  if(lesson.text||clip)body+=promptBox(item.task,item.german||lesson.text&&options?'de':'en');

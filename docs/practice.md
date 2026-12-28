@@ -43,9 +43,10 @@ XP and count as activity. Retry lists last for the current session.
 
 ## Vocabulary
 
-The catalog contains 1,583 independently curated everyday entries (731 A1, 852 A2),
-including noun articles, English meanings, topics and parts of speech, aligned with
-the Goethe A1/A2 word lists. Levels are guidance for practice. The
+The catalog contains 1,624 entries (736 A1, 888 A2). The original 1,583 entries were
+aligned with the Goethe A1/A2 word lists. The additional 41 reading cards (IDs 1583–1623)
+have provisional practice levels. Existing word IDs and progress stay valid. New words
+start unlearned. The
 [official Goethe A2 vocabulary guide](https://www.goethe.de/pro/relaunch/prf/vi/Goethe-Zertifikat_A2_Wortliste.pdf)
 describes roughly 1,300 lexical items. The [exam](https://www.goethe.de/ins/de/en/prf/prf/gzsd2.html)
 also assesses listening, reading, writing and speaking.
@@ -230,8 +231,9 @@ latest 20. At 60% accuracy it aims for one A2 question and at 80% for three or a
 It prefers familiar vocabulary and looks for 98% familiar words in a fresh reading, then 95%.
 For fresh readings, these targets take priority over the adaptive level. Choosing A1 or A2 explicitly
 keeps every reading at that level.
-The estimate compares learned and marked-known cards with the text using [common inflections](../public/reading-forms.js).
-It excludes listed names and standalone articles. Other unmatched words count as unfamiliar.
+Within a qualifying band and level, prefer the highest supported coverage, then familiarity.
+Below 95%, prefer the adaptive level, then familiarity, with support breaking ties.
+The [reading audit](#reading-coverage) keeps these two estimates separate.
 When no text reaches the target, the closest available text at the preferred level is still playable.
 
 **Progress → Short practice** shows correct and attempted counts by exercise type. Reading a transcript
@@ -340,3 +342,37 @@ on promotion. The ladder ends at **Level 27 (474,743 XP)**. Total XP keeps count
 The 27 ranks are nine materials — Holz, Stein, Kupfer, Bronze, Eisen, Silber,
 Gold, Platin, Diamant — with three steps each, shown with their English meaning
 on the Progress page.
+
+## Reading coverage
+
+Run `node scripts/audit-reading.mjs` for all passages or add `--json` for individual
+unmatched and glossed occurrences. The audit simulates learning every card. Real
+rounds use the IDs of learned and manually marked-known words in the current account.
+
+- **Familiarity** is the fraction matched to learned cards in the reviewed sense.
+- **Gloss support** is the fraction still unfamiliar but covered by the visible help.
+- **Supported coverage** is their sum, with each occurrence counted once. Only
+  familiarity qualifies a fresh reading for the 98% or 95% preference.
+
+The [scorer](../shared/reading.ts) normalizes Unicode, excludes listed names and
+standalone articles and counts reviewed expressions such as *treffen sich* as one
+unit. Counts include repetitions. The [mapping](../public/reading-forms.js) uses
+card IDs to resolve ambiguities. A null override means the card teaches a different
+sense. Grammar scores never mark vocabulary as learned. Reading help does not
+write progress. Normal answers still earn optional practice XP.
+
+Each gloss row contains a German label, an English explanation and one or more
+lowercase units from the passage after joining expressions, before lemmatization.
+The same row drives rendering and support. A target covers all occurrences of that
+unit in that passage. Review repeated meanings when editing text. Keep the typed
+answer out of the vocabulary hints. Run `node --test tests/reading-audit.test.mjs`
+after editing readings, glossary rows, form mappings or the vocabulary.
+
+| All cards learned | At least 95% | At least 98% |
+| --- | ---: | ---: |
+| Familiarity | 10/20 | 1/20 |
+| Supported coverage | 20/20 | 16/20 |
+
+Of the 577 scored units, 540 match a learned card, 33 more have help and four
+remain unsupported. Short passages magnify a single missed word. These are
+estimates for content selection, not measures of learner comprehension.

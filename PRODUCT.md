@@ -27,7 +27,7 @@ Wortwerk drills A1–A2 German vocabulary and grammar until the learner can prod
 
 ## Capabilities and Constraints
 
-- Vocabulary has 1,583 curated entries (731 A1, 852 A2) in 28 topics, aligned with the Goethe A1/A2 word lists. Exercise types are German→English and English→German choice, letter building, typed recall and der/die/das.
+- Vocabulary has 1,624 curated entries (736 A1, 888 A2) in 28 topics. The original 1,583 entries were aligned with the Goethe A1/A2 word lists. The additional 41 reading cards have provisional practice levels. Exercise types are German→English and English→German choice, letter building, typed recall and der/die/das.
 - Grammar has 25 topics drawn from a bank of 2,698 exercises. Answers are chosen or typed, and an English translation is shown after each answer.
 - Match pairs and word order are extra practice: they earn XP but don't change topic scores.
 - XP and levels: 27 ranks named after materials (Holz → Diamant), a daily streak that forgives one missed day a week, and a chart of the last 7 days.

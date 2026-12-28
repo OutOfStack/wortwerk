@@ -13,7 +13,7 @@ Guest progress stays on this device.
 ## What is implemented
 
 - **Today** leads with one mixed round or your saved round. Find other activities under **More practice**.
-- **Words** covers 1,583 entries across 28 topics. Build, type and recall words, then revisit them with spaced repetition.
+- **Words** covers 1,624 entries across 28 topics. Build, type and recall words, then revisit them with spaced repetition.
 - **Grammar** offers 2,698 exercises across 25 topics. Each has a **How to choose** guide, examples and English feedback.
 - **Short practice** offers 50 recorded listening questions, 100 sentence exercises and 20 readings. Choose a level and topic or let recent answers guide the difficulty. Six everyday units and dictation are also available.
 - **[Recognise and recall](docs/practice.md#recognise-and-recall)** covers 250 nouns with [500 illustrations](public/pictures/CREDITS.md), similar-sounding words, German clues and compound nouns. Personal challenges draw on your last 14 days of practice.

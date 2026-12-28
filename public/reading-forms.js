@@ -2,12 +2,16 @@
 export const READING_NAMES = new Set([
  'amir','anna','ben','bentz','eva','ina','jo','kim','krause','lea','lena','leo','melitta','mia','mimi','nils','paul','sam','sara',
  'bayern','berlin','bern','bornholmer','bremen','deutschland','deutschschweiz','dresden','hamburg','italien','köln',
- 'österreich','schweiz','südtirol','vohwinkel','wupper','wuppertal','zürich',
+ 'österreich','reichstag','schweiz','südtirol','vohwinkel','wupper','wuppertal','zürich',
 ]);
 export const READING_ARTICLES = new Set(['der','die','das','den','dem','des','ein','eine','einen','einem','einer','eines']);
 
 // Only forms used in these passages. Values match normaliseWord on the vocabulary card.
 export const READING_FORMS = {
+ angenommen:'annehmen', klingelt:'klingeln', klingt:'klingen', absagt:'absagen', übernimmt:'übernehmen',
+ steckt:'stecken', entstand:'entstehen', löcher:'loch', staaten:'staat', bundesländer:'bundesland',
+ amtssprachen:'amtssprache', straßenschildern:'strassenschild', arbeitstagen:'arbeitstag', dualen:'dual',
+ landessprachen:'landessprache', aprikosen:'aprikose',
  am:'an', beim:'bei', im:'in', ins:'in', zum:'zu', zur:'zu',
  äpfel:'apfel', flaschen:'flasche', freunden:'freund', gäste:'gast', hause:'haus', jahre:'jahr', karten:'karte',
  menschen:'mensch', orten:'ort', sohnes:'sohn', sprachen:'sprache', tage:'tag', topfes:'topf', wörter:'wort', zeitungen:'zeitung',
@@ -22,4 +26,17 @@ export const READING_FORMS = {
  sagt:'sagen', schläft:'schlafen', schreibt:'schreiben', sieht:'sehen', sind:'sein', soll:'sollen', steht:'stehen',
  stellt:'stellen', sucht:'suchen', teilte:'teilen', trinkt:'trinken', war:'sein', wartet:'warten', wohnt:'wohnen',
  wollte:'wollen', wollten:'wollen', wurden:'werden', wünscht:'wünschen',
+};
+
+// Only the senses reviewed in these readings. Null means the catalogue teaches
+// another meaning. Keep this independent of the learner's current vocabulary.
+export const READING_SENSES = {
+  sunday: { isst: 74 },
+  berlin: { teilte: null },
+  cinema: { karten: null, läuft: null, möchten: null },
+  parcel: { ihr: null },
+  picnic: { morgen: 275, ihr: null, möchte: null },
+  unity: { geteilt: null },
+  filter: { ihr: null, boden: null },
+  training: { praxis: null },
 };
