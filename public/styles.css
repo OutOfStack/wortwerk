@@ -431,6 +431,14 @@ h2{font-weight:600;letter-spacing:-.015em}
 .reset-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
 .reset-row span{color:var(--muted);font-size:14px}
 
+/* Both guest and signed-in startup fill #account when practice is ready. */
+.app-shell:has(#account:empty){display:block;min-height:100dvh}
+.app-shell:has(#account:empty) :is(.sidebar,.topbar){display:none}
+main:has(#account:empty){display:flex;flex-direction:column;min-height:100dvh;padding-bottom:0}
+main:has(#account:empty) #content{margin:auto;text-align:center}
+.startup{padding:68px 20px 20px;color:var(--muted)}
+.startup .brand{justify-content:center;margin:0 0 16px;color:var(--ink);font-size:26px}
+.startup .brand span{width:44px;height:44px}
 /* If the app script never starts, say so instead of loading forever. */
 .load-slow{visibility:hidden;color:var(--muted);animation:show-late 0s linear 8s forwards}
 @keyframes show-late{to{visibility:visible}}

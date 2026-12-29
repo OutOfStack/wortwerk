@@ -35,6 +35,7 @@
 
 | Area | Verified behaviour |
 | --- | --- |
+| [First load](../app/page.tsx) | A single loading message appears until the account and progress are ready. The streak and navigation stay hidden during startup. |
 | [Account deletion](cloudflare.md#account-deletion) | Confirm with a password or a fresh Google-only sign-in. Deletion removes the account, all sessions, saved progress and this browser’s account drafts while keeping guest progress. Disconnecting or deleting a linked account requests Google consent revocation. |
 | [Privacy policy](../app/privacy/page.tsx) and [terms of service](../app/terms/page.tsx) | Public pages at `/privacy` and `/terms` are linked from the homepage, sign-in and Help & settings. |
 | [Google sign-in](cloudflare.md#google-sign-in) | Optional Google sign-in and password sign-in share one account. A matching email prompts for the existing password before linking. Google-only learners can add a password before disconnecting Google. |
