@@ -201,15 +201,15 @@ const banks = {
 };
 
 export const EXTRA_RULES = [
-  { id: 'plural', level: 'A1', title: 'Pluralformen', desc: 'Plural endings, umlauts and unchanged forms', tip: 'Learn the plural with each noun. Common patterns include -e, -(e)n, -er, -s and no ending.' },
-  { id: 'indefinite', level: 'A1', title: 'Unbestimmte Artikel', desc: 'ein, eine and einen', tip: 'Nominative: ein / eine / ein. In the accusative only masculine ein changes to einen.' },
-  { id: 'personal', level: 'A1', title: 'Personalpronomen', desc: 'ich, du, er, sie, es, wir, ihr, Sie', tip: 'Choose the subject pronoun for the reference. Formal Sie uses the same verb forms as plural sie.' },
-  { id: 'possessive', level: 'A1', title: 'Possessivpronomen', desc: 'mein Buch, meine Tasche; das ist meins', tip: 'Choose the stem for the owner, then the ending for the noun’s gender. Before a noun and standing alone can require different forms.' },
+  { id: 'plural', level: 'A1', title: 'Pluralformen', desc: 'Plural endings, umlauts and unchanged forms' },
+  { id: 'indefinite', level: 'A1', title: 'Unbestimmte Artikel', desc: 'ein, eine and einen', tip: 'Start with ein Mann, eine Frau, ein Kind. For a direct object only masculine ein changes to einen.' },
+  { id: 'personal', level: 'A1', title: 'Personalpronomen', desc: 'ich, du, er, sie, es, wir, ihr, Sie', tip: 'For a singular noun, der → er, die → sie and das → es. For plural nouns use sie.' },
+  { id: 'possessive', level: 'A1', title: 'Possessivpronomen', desc: 'mein Buch, meine Tasche; das ist meins', tip: 'The owner gives the stem (Paul → sein-, Anna → ihr-). When the noun drops out, its gender shows in the ending. Mein Tisch → meiner, meine Tasche → meine, mein Buch → meins.' },
   { id: 'nominative', level: 'A1', title: 'Nominativ', desc: 'Subjects and nouns after sein', tip: 'The subject is nominative. A noun identifying the subject after sein is also nominative.' },
-  { id: 'demonstrative', level: 'A2', title: 'Demonstrativpronomen', desc: 'dieser, diese, dieses and their case forms', tip: 'Dieser points to a specific person or thing. Its ending follows gender and case, like a definite article.' },
-  { id: 'prepositions', level: 'A1', title: 'Präpositionen', desc: 'Time, origin, destination and relationships', tip: 'Use the English cue to choose the relationship. Learn each preposition with its case and context.' },
+  { id: 'demonstrative', level: 'A2', title: 'Demonstrativpronomen', desc: 'dieser, diese, dieses and their case forms', tip: 'Borrow the ending from the definite article. Der → dieser, die → diese, das → dieses, den → diesen, dem → diesem. Welch- follows the same pattern.' },
+  { id: 'prepositions', level: 'A1', title: 'Präpositionen', desc: 'Time, origin, destination and relationships' },
   { id: 'local', level: 'A2', title: 'Lokalpräpositionen', desc: 'Wo? versus Wohin?', tip: 'With these nine two-way prepositions, location (Wo?) takes dative; a new destination (Wohin?) takes accusative.' },
-  { id: 'wquestions', level: 'A1', title: 'W-Fragen', desc: 'wer, was, wo, wann, warum and more', tip: 'Match the question word to the answer. For people use wer (subject), wen (accusative) or wem (dative). For “which”, match the ending of welch- to the noun and its case.' },
+  { id: 'wquestions', level: 'A1', title: 'W-Fragen', desc: 'wer, was, wo, wann, warum and more' },
 ].map(rule => {
   const retained = (_, i) => ({
   plural: i % 2 === 0, indefinite: i % 4 === 0 || i % 4 === 3,

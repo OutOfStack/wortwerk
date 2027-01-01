@@ -1,6 +1,6 @@
 import { WORDS, VOCABULARY_VERSION, meaningCue } from './vocabulary.js';
 import { RULES } from './grammar.js';
-import { THEORY, genderTip, retryHint } from './grammar-theory.js';
+import { THEORY, genderTip, retryHint, ruleTip } from './grammar-theory.js';
 import { GRAMMAR_EN } from './grammar-translations.js';
 import { topicIcon } from './topic-icons.js';
 import { pickScene, scenePrompt, SCENES } from './scenes.js';
@@ -557,11 +557,11 @@ function renderHelp(){
 <div class="help-grid">
 ${card('Today’s practice',`<p>Each round mixes up to ${WORD_ROUND} new and familiar words, then finishes with ${GRAMMAR_IN_ROUND} grammar questions when available. Words you miss come back sooner. Check Progress for review dates.</p><p>You can resume one unfinished round on this device for three days. Match pairs always starts fresh and leaves your saved round in place.</p>`)}
 ${card('Vocabulary',`<p>Learn a word in six steps. Choose its meaning, choose the German word, build it, type it twice, then choose its article or build it again. For illustrated nouns, choose the word from one picture and type it from another. After a correct answer, Today’s practice waits at least until tomorrow to ask about that word again.</p><p>Learned words come back for typing practice. Once you can reliably recall a word over long gaps, it leaves Today’s practice. You can still practise it in Progress.</p><p><strong>Mixed vocabulary</strong> and topic rounds let you practise ahead and count toward learning. <strong>Match pairs</strong> is extra practice and doesn’t. “I know this” sets a word aside without XP. Bring it back from Progress.</p>`)}
-${card('Grammar',`<p>Each topic has a round of 20–80 exercises, practised in sets of 10; your place is saved between sets. Pass by reaching the topic’s required number of correct answers across a full round. <strong>A passed topic stays passed.</strong></p><p>You’ll revisit passed topics three questions at a time. These answers leave your topic score intact. After successful long-term checks, automatic reviews stop. You can still practise any topic in Grammar.</p><p>A wrong <strong>typed</strong> answer gets one more try with a hint before the answer is shown. Only the first try counts toward the topic score and XP.</p>`)}
+${card('Grammar',`<p>Each topic has a round of 20–80 exercises, practised in sets of 10; your place is saved between sets. Pass by reaching the topic’s required number of correct answers across a full round. <strong>A passed topic stays passed.</strong></p><p>You’ll revisit passed topics three questions at a time. These answers leave your topic score intact. After successful long-term checks, automatic reviews stop. You can still practise any topic in Grammar.</p><p>A wrong <strong>typed</strong> answer gets one more try, with a hint when available. Only the first try counts toward the topic score and XP.</p>`)}
 ${card('Listening, sentences &amp; reading',`<p><strong>Listen and understand</strong> uses AI-generated German recordings and falls back to your device’s German voice when available. Replay at either speed or switch to reading. <strong>Sentence workshop</strong> asks you to fill gaps, repair a word and rewrite sentences. In <strong>Short readings</strong>, look for the evidence in the passage, then check the highlighted phrase and its meaning. Choose a level and topic in <strong>More practice → Short practice</strong> or let Adaptive introduce A2 questions as your accuracy improves. Progress shows first attempts by exercise type. These rounds earn XP and leave word steps, checks and topic scores unchanged.</p>`)}
 ${card('Recognise and recall',`<p>Practise eight different nouns per picture round. Choose a word or article, build a noun or type it. Switch to an English prompt at any time. In Guess the word, read three German clues and type the noun. In compounds, choose the spelling first, then the article. Sound contrasts use AI-generated German recordings. Switching to meanings counts as text practice.</p><p><strong>Personal challenges</strong> use your last 14 days of answers. Today shows one suggestion. Find the others in More practice. Challenges unlock when you have five missed words, three missed grammar questions or ten different singular nouns. Recall ten articles picks from all those nouns, including ones you got right. A wrong article reveals a gender tip when one applies.</p><p>Answer a listening question by ear to unlock a six-question listening challenge. These rounds earn XP without changing word steps or grammar scores.</p>`)}
 ${card('Units &amp; listening',`<p><strong>Units</strong> put words and grammar to use in everyday situations: recall a few words, fill gaps in context, write short sentences from English, then answer in a short scripted conversation. Other correct ways of saying something are accepted, and you see the model answer afterwards.</p><p><strong>Listening</strong> reads familiar words and short sentences aloud for you to type. It needs a German voice on your device. Nothing is shown before you answer.</p><p>Each answer earns XP when correct. Each unit shows your best score. Get every answer right in one full round to earn a permanent ✓ Completed badge. Choose Show completed to replay it. They never change word steps, checks or topic scores.</p>`)}
-${card('Mistakes &amp; retries',`<p>After a wrong answer, the feedback says what went wrong: a wrong article, ending, umlaut, or another word. Open <strong>Round details</strong> to review mistakes, or practise them again. Vocabulary retries count toward learning the word; grammar retries are extra practice and leave your topic score and place unchanged.</p>`)}
+${card('Mistakes &amp; retries',`<p>After a wrong answer, you’ll see the correction and any clues that apply, such as a noun ending that predicts its article. Open <strong>Round details</strong> to review mistakes, or practise them again. Vocabulary retries count toward learning the word; grammar retries are extra practice and leave your topic score and place unchanged.</p>`)}
 ${card('Typing',`<p>Capitals and final punctuation don’t matter, and ß can be typed as ss. ä, ö and ü can be typed as ae, oe and ue. In vocabulary a plain a, o or u is also forgiven; in grammar, units and listening it isn’t, because Apfel and Äpfel are different forms.</p><p>In vocabulary the article is optional, but if you type one it must be right. One slipped letter in a word of five or more letters still counts, unless it is in the last two letters, spells another word or comes with a wrong article. Where two German words share a meaning, such as <span lang="de">die Fahrkarte</span> and <span lang="de">das Ticket</span>, either is accepted and the card shows which one it practises.</p>`)}
 ${card('Progress &amp; your answer log',`<p>Progress counts words in progress, retained words and how often you get delayed checks right first time, and lists what needs attention. Weekly figures come from your answer log, which records each answer from when this version started. Nothing is filled in for earlier answers. The log keeps ${LOG_DAYS} days and travels with your progress: guest answers stay on this device, account answers stay with that account.</p>`)}
 ${card('Conversation practice',`<p>When a vocabulary round or unit fits an everyday situation, the round summary suggests a short role-play with a goal. <strong>Copy practice prompt</strong> gives you instructions to paste into a text or voice chat with an AI assistant. Wortwerk doesn’t see the chat, so it earns no XP and leaves your scores unchanged.</p>`)}
@@ -867,7 +867,9 @@ function renderRuleQuestion(mode=grammarInput()){
  session.current={answer:q[1],prompt:q[0],kind:typed?'type':'choice',q,review,assess:Boolean(item.assess)};
  const input=typed?typedInput(q[0].includes('___')?'Type the missing part…':'Type your answer…','ae, oe, ue and ss accepted · a plain a, o or u is a different form'):choiceButtons(shuffle([q[1],...q[2]]),'de');
  const toggle=`<div class="input-toggle" role="group" aria-label="Answer mode"><button class="filter ${mode==='type'?'':'active'}" data-input="choice" aria-pressed="${mode!=='type'}">Choose</button><button class="filter ${mode==='type'?'active':''}" data-input="type" aria-pressed="${mode==='type'}">Type</button>${mode==='type'&&!typed?'<span>This one is multiple choice.</span>':''}</div>`;
- practiceShell(`<div class="prompt-label">${roundLabel()}${esc(session.rule.title)}</div>${review?'':`<div id="grammarProgress" class="topic-meter" role="status">${topicMeter(session.rule.id)}</div>`}${toggle}${promptBox(typed?q[0].replace(/^Choose /,'Type '):q[0],'de')}${q[0].split('___').length===3?'<p class="prompt-hint">Fill both gaps; — leaves a gap empty.</p>':''}${input}`,`<div class="mastery-note" id="ruleNote" hidden><strong>Rule</strong> — ${esc(session.rule.tip)}</div>${ruleTheory(session.rule)}`);
+ const tip=ruleTip(session.rule,q[0],q[1]);
+ const note=tip?`<div class="mastery-note" id="ruleNote" hidden><strong>Rule</strong> — ${esc(tip)}</div>`:'';
+ practiceShell(`<div class="prompt-label">${roundLabel()}${esc(session.rule.title)}</div>${review?'':`<div id="grammarProgress" class="topic-meter" role="status">${topicMeter(session.rule.id)}</div>`}${toggle}${promptBox(typed?q[0].replace(/^Choose /,'Type '):q[0],'de')}${q[0].split('___').length===3?'<p class="prompt-hint">Fill both gaps; — leaves a gap empty.</p>':''}${input}`,note+ruleTheory(session.rule));
  bindAnswerInputs();
  document.querySelectorAll('[data-input]').forEach(b=>b.onclick=()=>setGrammarInput(b.dataset.input));
 }
@@ -997,19 +999,24 @@ function oneEdit(a,b){
  if(i>=b.length-2)return false;
  return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
 }
-const ARTICLE_FORMS=new Set(['der','die','das','den','dem','des','ein','eine','einen','einem','einer','eines','kein','keine','keinen','keinem','keiner','keines']);
-// What separates a wrong answer from the right one, worked out without showing the right one:
-// a different article, a missing or extra umlaut, a different ending, or a different form.
+// Only use a possible ending error to guide a retry, never as a diagnosis.
 function mistakeKind(value,answer){
- const a=normalise(value),b=normalise(answer),aw=a.split(' '),bw=b.split(' ');
- if(aw.length===bw.length&&aw.length>1&&ARTICLE_FORMS.has(aw[0])&&ARTICLE_FORMS.has(bw[0])&&aw[0]!==bw[0]&&germanKey(aw.slice(1).join(' '))===germanKey(bw.slice(1).join(' ')))return 'article';
- if(aw.length===1&&bw.length===1&&ARTICLE_FORMS.has(a)&&ARTICLE_FORMS.has(b))return 'article';
+ const a=normalise(value),b=normalise(answer);
  // In teuer and bauen the e follows a diphthong. Preserve that distinction before expanding ü.
  const plain=text=>germanKey(text.replace(/ü/g,'u')).replace(/ae/g,'a').replace(/oe/g,'o').replace(/[ae]ue|ue/g,part=>part==='ue'?'u':part);
  if(plain(a)===plain(b))return 'umlaut';
  const x=germanKey(a),y=germanKey(b);let i=0;while(i<x.length&&x[i]===y[i])i++;
  if(i>=3&&x.length-i<=3&&y.length-i<=3)return 'ending';
  return 'form';
+}
+function umlautNote(value,answer){
+ if(mistakeKind(value,answer)!=='umlaut')return '';
+ const x=germanKey(value),y=germanKey(answer);
+ if(x===y)return '';
+ let i=0;while(i<x.length&&x[i]===y[i])i++;
+ const vowel=x[i-1],umlaut={a:'ä',o:'ö',u:'ü'}[vowel];
+ if(!umlaut)return '';
+ return y[i]==='e'?`This form needs the umlaut ${umlaut}. You can also type ${vowel}e.`:`This form uses plain ${vowel}. Typing ${vowel}e gives the umlaut ${umlaut}.`;
 }
 // Use the original prompt, even when Type mode changes its on-screen instruction.
 function hintFor(value){
@@ -1022,23 +1029,18 @@ function mistakeNote(value){
  if(!typed)return '';
  let note='';
  if(kind==='words'||current.vocab){
-  const word=current.word,article=normalise(typed).match(/^(der|die|das) /)?.[1],own=word?.de.match(/^(der|die|das) /)?.[1];
-  const other=WORDS.find(entry=>entry!==word&&(normalise(entry.de)===normalise(typed)||normaliseWord(entry.de)===normaliseWord(typed)||normalise(entry.en)===normalise(typed)));
   if(current.label==='Choose the article')return ''; // The article and its clue are already in wordFeedback.
-  if(article&&own&&article!==own&&normaliseWord(typed)===normaliseWord(word.de))note=`For this meaning, use <span lang="de">${esc(own)}</span> with <span lang="de">${esc(word.de.slice(4))}</span>.`;
-  else if(other&&current.kind==='choice')note=`You chose <span lang="${current.optsLang==='de'?'de':'en'}">${esc(typed)}</span>: ${current.optsLang==='de'?`that means “${esc(other.en)}”`:`that’s ${germanWord(other.de)}`}.`;
-  else if(other)note=normalise(other.en)===normalise(typed)&&normaliseWord(other.de)!==normaliseWord(typed)?`That’s the English. In German, “${esc(typed)}” is ${germanWord(other.de)}.`:`${germanWord(other.de)} means “${esc(other.en)}”: a different word.`;
-  else if(current.kind==='type'&&mistakeKind(typed,word.de)==='ending')note='Only the ending is different.';
-  else if(current.strict&&mistakeKind(typed,word.de)==='umlaut')note='The umlaut changes this word. You can type ä, ö, ü as ae, oe, ue.';
- }else{
-  const type=mistakeKind(typed,current.answer);
-  note={article:'The article doesn’t fit: check the gender of the noun and its case in this sentence.',umlaut:'A plain vowel and an umlaut make different forms here, like Apfel and Äpfel.',ending:'Only the ending is different: check person, case or number.',form:''}[type];
-  if(kind==='grammar'&&session.rule?.id==='sein'){
-   const subjects={bin:'ich',bist:'du',ist:'er / sie / es',sind:'wir / sie / Sie',seid:'ihr'};
-   const form=normalise(current.answer),picked=normalise(typed);
-   if(Object.hasOwn(subjects,form))note=`Use <span lang="de">${subjects[form]} ${esc(form)}</span>.`+(Object.hasOwn(subjects,picked)?` You used the form for <span lang="de">${subjects[picked]}</span>.`:'');
-  }
- }
+  const word=current.word,article=normalise(typed).match(/^(der|die|das) /)?.[1],own=word?.de.match(/^(der|die|das) /)?.[1];
+  if(article&&own&&article!==own&&vocabularyMatch(normalise(typed).slice(4),word.de,current.strict))return genderLine(word.de.slice(4),own);
+  const other=WORDS.find(entry=>entry!==word&&(normalise(entry.de)===normalise(typed)||normaliseWord(entry.de)===normaliseWord(typed)||normalise(entry.en)===normalise(typed)));
+  if(other&&current.kind==='choice')note=`You chose <span lang="${current.optsLang==='de'?'de':'en'}">${esc(typed)}</span>: ${current.optsLang==='de'?`that means “${esc(other.en)}”`:`that’s ${germanWord(other.de)}`}.`;
+  else if(other)note=normalise(other.en)===normalise(typed)&&normaliseWord(other.de)!==normaliseWord(typed)?`In German, “${esc(typed)}” is ${germanWord(other.de)}.`:`${germanWord(other.de)} means “${esc(other.en)}”.`;
+  else if(current.strict)note=umlautNote(normaliseWord(typed),normaliseWord(word.de));
+ }else if((kind==='grammar'&&session.rule?.id==='sein')||current.fix==='sein'){
+  const subjects={bin:'ich',bist:'du',ist:'er / sie / es',sind:'wir / sie / Sie',seid:'ihr'};
+  const form=normalise(current.answer),picked=normalise(typed);
+  if(Object.hasOwn(subjects,form)&&Object.hasOwn(subjects,picked))note=`Use <span lang="de">${subjects[form]} ${esc(form)}</span>. You used the form for <span lang="de">${subjects[picked]}</span>.`;
+ }else if(current.kind==='type')note=umlautNote(typed,current.answer);
  return note?`<p class="mistake-note"><strong>What went wrong:</strong> ${note}</p>`:'';
 }
 // Fills the gaps so feedback shows the whole sentence, without the trailing cue.
@@ -1163,9 +1165,7 @@ function answer(value,button){
  }else if(kind==='recall'){
   stopPlayback();
   const ref=session.items[session.index];
-  if(!ok&&ref.id.startsWith('article:')){
-   current.why=genderTip(current.solution.slice(4),current.answer)||`Say “${current.solution}” aloud, then cover the article and try to recall it.`;
-  }
+  if(!ok&&current.articleNoun)current.why=genderTip(current.articleNoun,current.answer);
   logAnswer('x',session.retry?'retry':ref.id,ok);
   if(!ok){session.missed.push(recallFeedback(current));session.missedItems.push({id:ref.id})}
  }else if(kind==='extra'&&second){
@@ -1209,7 +1209,8 @@ function answer(value,button){
  if(!ok&&!second&&current.kind==='type'&&(kind==='grammar'||current.retryHint)){
   current.firstTry=value;session.locked=false;
   const feedback=$('#feedback');feedback.className='feedback hint';
-  feedback.innerHTML=`<div><strong>Not quite — try once more</strong><br>${esc(current.retryHint||hintFor(value))}<br><span class="word-progress">Only your first try counts.</span></div>`;
+  const hint=current.retryHint||hintFor(value);
+  feedback.innerHTML=`<div><strong>Not quite — try once more</strong>${hint?`<br>${esc(hint)}`:''}<br><span class="word-progress">Only your first try counts.</span></div>`;
   document.querySelectorAll('[data-input]').forEach(button=>button.disabled=true);
   const input=$('#typed');if(input){input.select?.();input.focus?.()}
   feedback.scrollIntoView?.({block:'nearest'});
@@ -1223,7 +1224,8 @@ function answer(value,button){
  if(current.audio)$('#readInstead').disabled=true;
  const feedback=$('#feedback');feedback.className='feedback '+(ok?'good':'bad');
  const heading=second?(ok?'Corrected':'Not quite'):slip?'Almost — mind the spelling':ok?'Richtig!':'Not quite';
- feedback.innerHTML=`<div><strong>${heading}</strong><br>${second&&ok?'Right on the second try. Only the first try counts toward the score. ':''}${slip?`You typed <span lang="de">${esc(value.trim())}</span>. `:''}${answerFeedback(ok,value,grade)}${ok||current.why||kind==='recall'?'':mistakeNote(value)}</div><button class="primary" id="next" title="Enter">Continue</button>`;
+ const mistake=ok||current.why?'':mistakeNote(value);
+ feedback.innerHTML=`<div><strong>${heading}</strong><br>${second&&ok?'Right on the second try. Only the first try counts toward the score. ':''}${slip?`You typed <span lang="de">${esc(value.trim())}</span>. `:''}${answerFeedback(ok,value,grade)}${mistake}</div><button class="primary" id="next" title="Enter">Continue</button>`;
  const ruleNote=$('#ruleNote');if(ruleNote)ruleNote.hidden=ok&&!second;
  if(current.pair)document.querySelectorAll('[data-compare]').forEach(button=>{
   button.onclick=()=>playRecording(contrastRecording(button.dataset.compare));
@@ -1389,18 +1391,19 @@ function startRecall(mode){
  beginSession({type:'recall',mode,items:ids.map(id=>({id})),index:0,roundCorrect:0,roundAnswered:0,missed:[],missedItems:[]});
 }
 function recallFeedback(q,compare=false){
+ const note=q.why?`<p class="mistake-note">${esc(q.why)}</p>`:'';
  if(q.fix){
   const sentence=completedSentence(q.prompt,q.answer);
-  return (sentence||`<span lang="de">${esc(q.prompt)}</span> → <strong lang="de">${esc(q.answer)}</strong>`)+translationLine(grammarEnglish(q.prompt,q.answer))+`<p class="mistake-note">${esc(q.why)}</p>`;
+  return (sentence||`<span lang="de">${esc(q.prompt)}</span> → <strong lang="de">${esc(q.answer)}</strong>`)+translationLine(grammarEnglish(q.prompt,q.answer))+note;
  }
  if(q.pair){
   const choices=q.pair.words.map((word,i)=>{
    const label=`<span lang="de">${esc(word)}</span> · ${esc(q.pair.meanings[i])}`;
    return compare&&q.audio?`<button class="secondary" data-compare="${esc(word)}">${speakerIcon(false)}${label}</button>`:label;
   });
-  return `${germanWord(q.answer)}<p class="mistake-note">${esc(q.why)}</p><div class="listen">${choices.join(compare&&q.audio?'':' / ')}</div>`;
+  return `${germanWord(q.answer)}${note}<div class="listen">${choices.join(compare&&q.audio?'':' / ')}</div>`;
  }
- return `${germanWord(q.solution)} ${speakButton(q.spoken)}${translationLine(q.en)}${q.why?`<p class="mistake-note">${esc(q.why)}</p>`:''}`;
+ return `${germanWord(q.solution)} ${speakButton(q.spoken)}${translationLine(q.en)}${note}`;
 }
 const PICTURE_SYNONYMS={'das Fahrrad':'das Rad','die Orange':'die Apfelsine','der Bus':'der Omnibus','die Kartoffel':'der Erdapfel'};
 function pictureCue(word,view){
@@ -1436,7 +1439,7 @@ function renderRecall(){
    const others=PICTURES.find(group=>group.includes(word.id)).filter(n=>n!==word.id);
    body+=choiceButtons(shuffle([word.id,...shuffle(others).slice(0,3)].map(n=>WORD_BY_ID.get(n).de)),'de');
   }else if(step==='article'){
-   q.answer=article;
+   q.answer=article;q.articleNoun=noun;
    body+=promptBox('___ '+noun,'de')+choiceButtons(articleChoices,'de');
   }else if(step==='build'){
    q.kind='letters';q.answer=noun;q.opts=shuffle([...noun]);
@@ -1479,13 +1482,14 @@ function renderRecall(){
   const [,ruleId,number]=id.split(':'),rule=RULES.find(r=>r.id===ruleId);
   const [prompt,answer,wrong]=grammarQuestion(ruleId,Number(number));
   task=rule.title;
-  Object.assign(q,{fix:true,prompt,answer,why:rule.tip,spoken:grammarSpeech(prompt,answer)});
+  Object.assign(q,{fix:ruleId,prompt,answer,why:ruleTip(rule,prompt,answer),spoken:grammarSpeech(prompt,answer)});
+  if(ruleId==='articles')q.articleNoun=prompt.split(' ')[1];
   body=promptBox(prompt,'de')+(prompt.split('___').length===3?'<p class="prompt-hint">Fill both gaps. A dash (—) leaves a gap empty.</p>':'')+choiceButtons(shuffle([answer,...wrong]),'de');
  }else{
   const word=WORD_BY_ID.get(Number(id.split(':')[1])),article=id.startsWith('article:');
   q.solution=q.spoken=word.de;q.en=word.en;
   if(article){
-   task='Choose the article';q.answer=word.de.split(' ')[0];
+   task='Choose the article';q.answer=word.de.split(' ')[0];q.articleNoun=word.de.slice(4);
    body=promptBox('___ '+word.de.slice(4),'de')+`<p class="prompt-hint">${esc(meaningCue(word))}</p>`+choiceButtons(articleChoices,'de');
   }else{
    task='Type the German word';q.kind='type';q.answer=word.de;q.vocab=true;q.word=word;

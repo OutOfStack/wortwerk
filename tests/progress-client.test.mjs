@@ -8,7 +8,7 @@ import * as levels from '../shared/levels.ts';
 import * as grammar from '../shared/grammar-progress.ts';
 import { RULES } from '../public/grammar.js';
 import { articleQuestion } from '../public/grammar-extra.js';
-import { THEORY, genderTip, retryHint } from '../public/grammar-theory.js';
+import { THEORY, genderTip, retryHint, ruleTip } from '../public/grammar-theory.js';
 import { GRAMMAR_EN } from '../public/grammar-translations.js';
 import { topicIcon } from '../public/topic-icons.js';
 import { pickScene, scenePrompt, SCENES } from '../public/scenes.js';
@@ -54,6 +54,7 @@ test('all nouns get consistent article questions and retry hints, including noun
     assert.equal(new Set([answer, ...distractors].map(germanKey)).size, 4, prompt);
     assert.equal(prompt, `${card.prompt} (the ${card.hint})`, word.de);
     const hint = retryHint('articles', prompt, answer, 'article');
+    assert.equal(Boolean(hint), Boolean(genderTip(noun, article)), word.de);
     assert.doesNotMatch(hint, /\b(der|die|das|den)\b/i, prompt);
     if (word.nounForm === 'plural') {
       assert.match(card.hint, /plural/, word.de);
@@ -259,7 +260,7 @@ function boot(fetch, guestProgress = { ...empty(), xp: 555 }, windowExtras = {},
   const storage = options.storage ?? new Map([['wortwerk-progress', JSON.stringify({ ...empty(), xp: 99999 })], ['wortwerk-guest-progress', JSON.stringify(guestProgress)], ...Object.entries(stored)]);
   const context = vm.createContext({
     structuredClone, TextEncoder, setTimeout, clearTimeout, fetch, crypto: 'crypto' in options ? options.crypto : { randomUUID }, confirm: options.confirm,
-    ...learning, RULES, THEORY, genderTip, retryHint, meaningCue, GRAMMAR_EN, topicIcon, pickScene, scenePrompt, SCENES, VOCABULARY_VERSION,
+    ...learning, RULES, THEORY, genderTip, retryHint, ruleTip, meaningCue, GRAMMAR_EN, topicIcon, pickScene, scenePrompt, SCENES, VOCABULARY_VERSION,
     UNITS, UNIT_SIZES, UNIT_WORDS_ASKED, germanKey, acceptsSentence, LESSONS,
     document: { querySelector: s => { if (!elements.has(s)) elements.set(s, element()); return elements.get(s); }, querySelectorAll: () => [], createElement: element },
     localStorage: { get length() { return storage.size; }, key: i => [...storage.keys()][i], getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
@@ -1065,7 +1066,7 @@ test('a grammar visit ends after a set of 10 and the next visit continues in pla
 test('grammar feedback and Continue appear before the supporting rule and theory', async () => {
   const app = boot(async () => response({ user: null }));
   await settle();
-  app.evaluate("startRule('sein');answer(session.current.answer)");
+  app.evaluate("startRule('accusative');answer(session.current.answer)");
   const html = app.elements.get('#content').innerHTML;
   assert.ok(html.indexOf('id="feedback"') < html.indexOf('class="mastery-note"'));
   assert.ok(html.indexOf('id="next"') < html.indexOf('class="rule-theory"'));
@@ -1281,6 +1282,41 @@ test('a wrong article shows the gender clue for that noun, in grammar and vocabu
   assert.match(theory, /end in ‑n:/, 'suffix hyphens do not break');
   app.evaluate("session.current.label='Choose the German word'");
   assert.doesNotMatch(app.evaluate('answerFeedback(false)'), /Tip:/);
+});
+
+test('article feedback shows the Brötchen clue once, with no generic diagnosis or rule', async () => {
+  const app = await recallGuest();
+  const tip = genderTip('Brötchen', 'das');
+  app.evaluate(`startRule('articles');
+    const roll=session.rule.extra.find(([prompt])=>prompt.startsWith('___ Brötchen '));
+    session.items=[roll];renderCurrent();answer('Der')`);
+  const feedback = () => app.elements.get('#feedback').innerHTML;
+  assert.match(feedback(), /Brötchen.*bread roll.*Tip: Diminutives/);
+  assert.equal(feedback().split(tip).length, 2);
+  assert.doesNotMatch(feedback(), /What went wrong/);
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /ruleNote/);
+  assert.match(app.elements.get('#content').innerHTML, /Theory &amp; examples/);
+  app.evaluate(`beginSession({type:'recall',mode:'fixes',items:[{id:'fix:articles:'+grammarNumber('articles',roll)}],
+    index:0,roundCorrect:0,roundAnswered:0,missed:[],missedItems:[]});answer('Der')`);
+  assert.ok(feedback().includes(tip));
+  assert.ok(app.evaluate('session.missed[0]').includes(tip));
+  assert.doesNotMatch(feedback(), /What went wrong|undefined/);
+  app.evaluate("const bread=WORDS.find(w=>w.de==='das Brötchen');session={type:'words',current:{word:bread,kind:'type'}}");
+  assert.ok(app.evaluate("mistakeNote('der Brötchen')").includes(tip));
+  assert.equal(app.evaluate("mistakeNote('Brötchens')"), '');
+});
+
+test('an article with no clue still allows a typed retry and shows just the correction', async () => {
+  const app = await recallGuest();
+  app.evaluate("startRule('articles');setGrammarInput('type');answer('die')");
+  const feedback = () => app.elements.get('#feedback').innerHTML;
+  assert.match(feedback(), /try once more<\/strong><br><span class="word-progress">/);
+  assert.doesNotMatch(feedback(), /Apfel|id="next"/);
+  app.evaluate("answer('das')");
+  assert.match(feedback(), /Apfel.*apple.*Continue/);
+  assert.doesNotMatch(feedback(), /Tip:|What went wrong|undefined/);
+  assert.doesNotMatch(app.elements.get('#content').innerHTML, /ruleNote/);
+  assert.deepEqual([...app.evaluate('state.grammarProgress.articles.answers')], [false]);
 });
 
 test('every grammar exercise shows its English meaning after the answer', async () => {
@@ -1774,7 +1810,7 @@ test('a blank typed answer or empty build is ignored instead of graded wrong', a
 test('the grammar rule note appears after a mistake and stays folded after a correct answer', async () => {
   const app = boot(async () => response({ user: null }), empty());
   await settle();
-  app.evaluate("startRule('sein')");
+  app.evaluate("startRule('accusative')");
   assert.match(app.elements.get('#content').innerHTML, /class="mastery-note" id="ruleNote" hidden/);
   app.evaluate('answer(session.current.answer)');
   assert.equal(app.elements.get('#ruleNote').hidden, true);
@@ -2055,6 +2091,16 @@ test('picture cues advance regular word steps two and four and leave the other p
   assert.equal(app.evaluate('state.wordCorrectCounts[119]'), 4);
 });
 
+test('a picture article mistake uses the same clue as grammar', async () => {
+  const app = await recallGuest();
+  app.evaluate("startRecall('pictures');session.items=[{id:'pic-25-article'}];renderCurrent()");
+  const tip = genderTip('Straße', 'die');
+  assert.ok(tip && !app.elements.get('#content').innerHTML.includes(tip));
+  app.evaluate("answer('der')");
+  assert.ok(app.elements.get('#feedback').innerHTML.includes(tip));
+  assert.ok(app.evaluate('session.missed[0]').includes(tip));
+});
+
 test('picture practice retains the cue on reload and retries only misses', async () => {
   const started = await recallGuest();
   const before = assessmentSnapshot(started);
@@ -2177,7 +2223,8 @@ test('Recall ten articles explains a missed article with the grammar cue only af
   app.evaluate(`const plain=WORDS.find(w=>w.pos==='noun'&&w.nounForm!=='plural'&&!genderTip(w.de.slice(4),w.de.slice(0,3)));
     session.items=[{id:'article:'+plain.id}];session.index=0;session.locked=false;renderCurrent();
     answer(session.current.answer==='der'?'die':'der')`);
-  assert.match(app.elements.get('#feedback').innerHTML, /cover the article/);
+  assert.doesNotMatch(app.elements.get('#feedback').innerHTML, /mistake-note|cover the article/);
+  assert.doesNotMatch(app.evaluate('session.missed.at(-1)'), /mistake-note|cover the article/);
   assert.equal(assessmentSnapshot(app), before);
 });
 
@@ -2613,7 +2660,7 @@ test('sentence rewrites give a clue and grade only the first try, including the 
   assert.equal(app.evaluate('Object.keys(state.grammarProgress).length'), 0);
 });
 
-test('every typed grammar exercise gives a topic hint without supplying its answer', async () => {
+test('typed grammar only gives applicable hints and never supplies the answer', async () => {
   const app = boot(async () => response({ user: null }), empty());
   await settle();
   const canType = app.evaluate('canType');
@@ -2628,6 +2675,10 @@ test('every typed grammar exercise gives a topic hint without supplying its answ
       for (const wrong of [...options, 'xyz', answer.normalize('NFD').replaceAll('\u0308', '')]) {
         if (germanKey(wrong) === germanKey(answer)) continue;
         const clue = hint(rule, q, wrong);
+        if (rule.id === 'articles' && !genderTip(prompt.split(' ')[1], answer)) {
+          assert.equal(clue, '', prompt);
+          continue;
+        }
         assert.ok(clue.trim() && !clue.startsWith('Read both sides') && !clue.startsWith('Check what the task'), prompt);
         assert.ok(!(` ${germanKey(clue)} `).includes(` ${germanKey(answer)} `), `${prompt} → ${answer}: ${clue}`);
         if (!prompt.includes('___')) assert.doesNotMatch(clue, /gap|blank|missing part/i, prompt);
@@ -2748,10 +2799,14 @@ test('typed vocabulary checks a typed article and credits only the word the card
 test('typed grammar, units and listening accept ae/oe/ue but not a plain vowel for an umlaut', async () => {
   const app = boot(async () => response({ user: null }), empty());
   await settle();
-  app.evaluate("session={type:'grammar',rule:RULES[0],current:{kind:'type',answer:'Äpfel'}}");
+  app.evaluate("session={type:'grammar',rule:RULES.find(r=>r.id==='plural'),current:{kind:'type',answer:'Äpfel'}}");
   for (const value of ['Äpfel', 'aepfel', 'ÄPFEL.']) assert.equal(app.evaluate(`matchesAnswer(${JSON.stringify(value)})`), true, value);
   assert.equal(app.evaluate("matchesAnswer('Apfel')"), false, 'Apfel is a different form');
-  assert.match(app.evaluate("mistakeNote('Apfel')"), /umlaut/i);
+  assert.match(app.evaluate("mistakeNote('Apfel')"), /umlaut ä.*ae/);
+  app.evaluate("session.current.answer='schon'");
+  assert.match(app.evaluate("mistakeNote('schön')"), /plain o.*oe.*ö/);
+  app.evaluate("session.current.answer='lernen'");
+  assert.equal(app.evaluate("mistakeNote('lernt')"), '');
   app.evaluate("session.current.answer='heißt'");
   assert.equal(app.evaluate("matchesAnswer('heisst')"), true);
   app.evaluate("session={type:'dictation',current:{kind:'type',answer:'der Käse',vocab:true,strict:true,word:WORDS[2]}}");

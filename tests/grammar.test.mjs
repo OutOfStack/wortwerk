@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RULES } from '../public/grammar.js';
 import { WORDS } from '../public/vocabulary.js';
-import { THEORY, GENDER_CUES, genderTip, retryHint } from '../public/grammar-theory.js';
+import { THEORY, GENDER_CUES, genderTip, retryHint, ruleTip } from '../public/grammar-theory.js';
 import { RULE_IDS, ruleTarget, recordGrammarAnswer, grammarStatus, exerciseDeck, GRAMMAR_VERSION } from '../shared/grammar-progress.ts';
 import { upgradeProgress } from '../shared/levels.ts';
 
@@ -423,6 +423,9 @@ test('retry hints use the task, even when one topic tests several skills', () =>
   assert.match(clue('perfect', '(kaufen, Perfekt)'), /participle/);
   assert.match(clue('participle', '“studieren”'), /-ieren/);
   assert.match(clue('participle', '“verlieren”'), /inseparable/);
+  assert.match(clue('modal', 'Du ___ Gitarre'), /English cue.*‑st with du/);
+  assert.match(clue('plural', 'die Stadt'), /stem vowel and add/);
+  assert.match(clue('plural', 'die Mutter'), /keep the ending/);
   assert.match(clue('articles', 'Fahrkarte'), /last noun/);
   assert.match(clue('articles', 'Käse'), /exception/);
   assert.match(clue('local', '(Wo?'), /case/);
@@ -432,7 +435,47 @@ test('retry hints use the task, even when one topic tests several skills', () =>
   assert.match(clue('comparative', 'comparison word'), /linking word/);
   assert.match(clue('comparative', 'Sprich bitte'), /volume/);
   assert.match(clue('present', 'lern___'), /just the ending/);
-  assert.doesNotMatch(retryHint('unknown', 'Rewrite the sentence.', 'test', 'form'), /gap/);
+  assert.match(clue('articles', 'Brötchen'), /diminutive/);
+  assert.equal(clue('articles', 'Apfel'), '');
+  assert.equal(retryHint('unknown', 'Rewrite the sentence.', 'test', 'form'), '');
+});
+
+test('short rules apply to the missing part and stay absent without a useful pattern', () => {
+  const tip = (id, part) => {
+    const rule = RULES.find(rule => rule.id === id);
+    const [prompt, answer] = [...rule.qs, ...rule.extra].find(([text]) => text.includes(part));
+    return ruleTip(rule, prompt, answer);
+  };
+  assert.equal(tip('articles', 'Brötchen'), '');
+  assert.equal(tip('sein', 'Ich ___'), '');
+  assert.match(tip('present', 'Du arbeit___'), /extra e/);
+  assert.match(tip('present', 'Du tanz___'), /just ‑t/);
+  assert.match(tip('perfect', 'eingeschlafen.'), /change of place or state/);
+  assert.match(tip('perfect', '(einkaufen, Perfekt)'), /separable prefix/);
+  assert.match(tip('participle', '“studieren”'), /without ge-/);
+  assert.match(tip('participle', '“verlieren”'), /Inseparable prefixes/);
+  assert.match(tip('participle', '(verlieren, Perfekt)'), /Inseparable prefixes/);
+  assert.match(tip('plural', 'der Apfel'), /same ending/);
+  assert.match(tip('plural', 'das Hotel'), /borrowed/);
+  assert.match(tip('plural', 'die Hand'), /Mutter and Tochter only take an umlaut.*Stadt, Nacht and Hand.*add ‑e/);
+  assert.doesNotMatch(tip('plural', 'der Bus'), /Kuss|Küsse/);
+  assert.match(tip('personal', 'Paul und ich'), /speaker/);
+  assert.match(tip('wquestions', 'Drei.'), /wie viel \/ wie viele/);
+  assert.match(tip('local', '(under;'), /unter dem Tisch/);
+  assert.match(tip('prepositions', '___ halb acht'), /clock times/);
+  assert.match(tip('prepositions', '___ fünf Uhr'), /endpoint/);
+  assert.match(tip('prepositions', '___ das Haus herum'), /DOGFU/);
+});
+
+test('modal rules pair the English cue with the actual forms for every subject', () => {
+  const rule = RULES.find(rule => rule.id === 'modal');
+  for (const [prompt, answer] of [...rule.qs, ...rule.extra]) {
+    const tip = ruleTip(rule, prompt, answer);
+    const meaning = prompt.match(/\(([^)]+)\)$/)[1];
+    assert.ok(tip.includes(`“${meaning}”`), prompt);
+    assert.ok(tip.includes(` ${answer.toLowerCase()}`), prompt);
+    if (/\bdu\b/i.test(prompt)) assert.ok(tip.includes(`du ${answer.toLowerCase()}`), prompt);
+  }
 });
 
 test('gender tips explain articles from compounds and endings, and never contradict the answer', () => {
@@ -447,7 +490,8 @@ test('gender tips explain articles from compounds and endings, and never contrad
   assert.equal(genderTip('Medizin', 'die'), '', 'a matching spelling alone cannot establish a female role');
   assert.equal(genderTip('Zeichen', 'das'), '', 'a matching spelling alone cannot establish a diminutive');
   assert.match(genderTip('Lehrerin', 'die'), /female roles/);
-  assert.match(genderTip('Moment', 'der'), /^Exception/);
+  assert.match(genderTip('Moment', 'der'), /^Exception: .*‑ment.*das.*der\.$/);
+  assert.match(genderTip('Knie', 'das'), /^Exception: .*‑ie.*die.*das\.$/);
   let explained = 0;
   for (const { de, head } of nouns) {
     const [article, noun] = de.split(' ');

@@ -216,7 +216,7 @@ export const MORE_RULES = [
   { id: 'localadverbs', level: 'A2', title: 'Lokaladverbien', desc: 'hier, dort, drinnen, hinaus and more', tip: 'Position answers Wo? Direction answers Wohin? Her- points toward the speaker; hin- points away.' },
   { id: 'separable', level: 'A1', title: 'Trennbare Verben', desc: 'aufstehen, anrufen, einkaufen…', tip: 'In a main clause, the prefix goes to the end. Keep the verb together after a modal or at the end of a dass-clause.' },
   { id: 'reflexive', level: 'A2', title: 'Reflexive Verben', desc: 'mich, dich, sich, uns, euch; mir and dir', tip: 'Match the pronoun to the subject. With a separate direct object, compare ich wasche mich with ich wasche mir die Hände. For du, dich becomes dir.' },
-  { id: 'participle', level: 'A2', title: 'Partizip II — Partizip Perfekt', desc: 'Regular, irregular, prefixed and -ieren verbs', tip: 'Look at the base verb. If it takes ge-, put ge- after a separable prefix (einkaufen → eingekauft). Inseparable prefixes and the suffix -ieren normally block ge-.' },
+  { id: 'participle', level: 'A2', title: 'Partizip II — Partizip Perfekt', desc: 'Regular, irregular, prefixed and -ieren verbs' },
   { id: 'countable', level: 'A1', title: 'Zählbare & unzählbare Nomen', desc: 'viele Bücher, viel Wasser', tip: 'Count individual objects with numbers and viele. For substances as a whole, use viel or a measure such as ein Glas Wasser.' },
   { id: 'imperativ', level: 'A1', title: 'Der Imperativ', desc: 'Requests, instructions and advice with du, ihr and Sie', tip: 'Start with the verb. Omit du and ihr; keep Sie after the verb. Separable prefixes go at the end.' },
 ].map(rule => ({ ...rule, qs: banks[rule.id] }));

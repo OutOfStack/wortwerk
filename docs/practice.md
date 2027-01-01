@@ -126,11 +126,13 @@ Each topic has a **How to choose** guide, a table of forms, shortcuts, translate
 common mistakes. Choose or type an answer. Grammar, units and dictation accept ae/oe/ue and ss,
 but a plain vowel cannot stand in for an umlaut (*Apfel* and *Äpfel* differ).
 
-A wrong typed grammar answer gets one hinted retry. The clue depends on the task. For example,
+A wrong typed grammar answer gets one retry, with a clue when one applies. For example,
 the Perfekt hint distinguishes choosing a helper from forming the participle. Only the first try
 affects the assessment. Leaving during the retry resumes at the next question.
 The second try earns no XP and is logged separately. After grading, feedback shows the completed
-German sentence and its English meaning. Translations are bundled in
+German sentence and its English meaning. A missed article shows a noun-specific clue when
+available, such as the diminutive ending in *das Brötchen*. The full theory stays available
+even when there is no short rule to show. Translations are bundled in
 [grammar-translations.js](../public/grammar-translations.js). Single-word items use the vocabulary
 meaning. No translation service is required.
 

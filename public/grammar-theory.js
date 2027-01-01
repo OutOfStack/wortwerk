@@ -1,5 +1,6 @@
 import { EXTRA_THEORY } from './grammar-topics.js';
 import { MORE_THEORY } from './grammar-more.js';
+import { MODAL_MEANINGS } from './grammar-extra.js';
 import { WORDS } from './vocabulary.js';
 
 // [pattern, article, clue, examples, optional required noun form].
@@ -8,13 +9,16 @@ export const GENDER_CUES=[
  [CALENDAR,'der','Weekdays, months and seasons','der Montag, der Mai, der Winter'],
  [/(ung|heit|keit|schaft|[st]ion|tät|ik|ei|ie)$/,'die','Usually ‑ung, ‑heit, ‑keit, ‑schaft, ‑tion, ‑sion, ‑tät, ‑ik, ‑ei, ‑ie','die Zeitung, die Freiheit, die Information, die Bäckerei (but das Knie)'],
  [/(chen|lein)$/,'das','Diminutives (small things): ‑chen, ‑lein','das Mädchen, das Brötchen','diminutive'],
- [/(ment|nis|zeug|[^a]um)$/,'das','Often ‑ment, ‑nis, ‑zeug, ‑um','das Dokument, das Ergebnis, das Museum (but der Moment, die Kenntnis, der Raum)'],
+ [/(ment|nis|zeug|(?<!a)um)$/,'das','Often ‑ment, ‑nis, ‑zeug, ‑um','das Dokument, das Ergebnis, das Museum (but der Moment, die Kenntnis, der Raum)'],
  [/(ling|ismus|ist|or|ig)$/,'der','Often ‑ling, ‑ismus, ‑ist, ‑or, ‑ig','der Frühling, der Tourist, der Motor, der Honig (but das Labor)'],
  [/in$/,'die','Women and female roles: ‑in','die Lehrerin, die Ärztin','femaleRole'],
  [/e$/,'die','Most nouns ending in ‑e','die Lampe, die Straße (but der Name, das Auge)'],
 ];
 // Use only reviewed heads. Adding Spiel must never turn Beispiel into Bei·spiel.
 const NOUNS=new Map(WORDS.filter(w=>w.pos==='noun').map(w=>[w.de,w]));
+function genderCue(noun,nounForm){
+ return GENDER_CUES.find(([pattern,,,,form])=>(!form||form===nounForm)&&pattern.test(noun));
+}
 // The clue that explains why a noun has this article, or '' when none applies.
 export function genderTip(noun,article){
  article=article.toLowerCase();
@@ -22,11 +26,92 @@ export function genderTip(noun,article){
  if(nounForm==='plural')return 'Nominative plural for all genders → die.';
  if(nounForm==='male'||nounForm==='female')return `The cue specifies a ${nounForm} person → ${article}.`;
  if(head&&NOUNS.has(`${article} ${head}`))return `${noun.slice(0,-head.length)}·${head.toLowerCase()}: a compound noun takes the gender of its last part, ${article} ${head}.`;
- if(genderException)return `Exception: the usual spelling clue would be misleading here. Learn this noun with its article → ${article}.`;
- const cue=GENDER_CUES.find(([pattern,,,,form])=>(!form||form===nounForm)&&pattern.test(noun));
+ const cue=genderCue(noun,nounForm);
+ if(genderException&&cue)return `Exception: nouns ending in ‑${noun.match(cue[0])[0]} often take ${cue[1]}, but this one is ${article}.`;
  if(cue?.[1]===article)return `${cue[2]} → ${article}.`;
  if(cue&&/e$/.test(noun))return `Exception: most nouns ending in ‑e are die, but this one is ${article}.`;
  return '';
+}
+
+function pluralHint(prompt,answer,retry){
+ const [,article,noun]=prompt.match(/(der|die|das) (\p{L}+)[”)]/u)||[];
+ if(!noun)return '';
+ if(answer.endsWith('s'))return retry?'This is a borrowed noun. Think of the plural ending shared by Auto and Foto.':'Many borrowed nouns add ‑s in the plural, as in Auto → Autos and Hotel → Hotels.';
+ if(article!=='die'&&/(er|el|en)$/.test(noun)&&answer.length===noun.length)return retry?'This type of noun often keeps its ending. Check whether the vowel changes.':'Masculine and neuter nouns in ‑er, ‑el or ‑en often keep the same ending. The vowel can still change, as in Vater → Väter.';
+ if(answer.endsWith('innen'))return retry?'Double the final n of ‑in before adding the plural ending.':'Female roles in ‑in double the n before adding ‑en. Freundin → Freundinnen.';
+ if(noun==='Bus')return retry?'Keep the vowel short by doubling the last consonant before the ending.':'Bus doubles the s before ‑e to keep the u short.';
+ if(article==='die'){
+  if(answer.endsWith('n'))return retry?'Many feminine plurals end in ‑n. Nouns ending in ‑e often need just one extra letter.':'Feminine nouns often add ‑n or ‑en, as in Lampe → Lampen and Frau → Frauen.';
+  if(retry)return answer.endsWith('e')?'Change the stem vowel and add a single vowel at the end.':'Change the stem vowel and keep the ending.';
+  return 'Mutter and Tochter only take an umlaut. Stadt, Nacht and Hand take an umlaut and add ‑e.';
+ }
+ if(retry)return answer.startsWith(noun)?'Keep the whole singular noun, including its vowel, and add an ending.':'This plural changes the stem vowel and adds an ending.';
+ if(article==='der'&&answer.endsWith('e'))return 'Many masculine nouns add ‑e. Some also take an umlaut, as in Stuhl → Stühle.';
+ if(article==='das'&&answer.endsWith('er'))return 'Some neuter nouns add ‑er. Compare Kind → Kinder with Buch → Bücher and Haus → Häuser.';
+ return '';
+}
+
+function prepositionHint(prompt,answer,retry){
+ if(prompt.includes('___ Hause'))return retry?'Is someone going home or already there? The preposition changes.':'Nach Hause describes going home. Zu Hause describes being at home.';
+ if(/^(ab|seit|bis)$/.test(answer))return retry?'Does the time phrase mark a start, an endpoint or a period continuing now?':'Ab marks a start, bis an endpoint and seit a period that continues into the present.';
+ if(/^(am|im)$/.test(answer)||answer==='um'&&!prompt.includes('herum'))return retry?'Clock times, days and months use different prepositions. Which time unit follows?':'Use um for clock times, am for days and im for months and seasons.';
+ if(/^(durch|ohne|gegen|für|um)$/.test(answer))return retry?'Think of the five accusative prepositions in DOGFU.':'DOGFU stands for durch, ohne, gegen, für and um. All five take the accusative.';
+ if(/___ (Berlin|Österreich|die Schweiz)/.test(prompt))return retry?'Is this a location or a destination? For a destination, check whether the place name has an article.':'Compare in Berlin (location) with nach Berlin (destination). For a country with an article, say Ich fahre in die Schweiz.';
+ if(answer==='auf'&&prompt.includes('wartet ___'))return retry?'The verb for waiting has a fixed preposition. It takes the accusative here.':'Warten auf takes the accusative for the person or thing you are waiting for.';
+ if(answer==='zum'||answer==='zu')return retry?'Use the preposition for going to a person. Does it need to combine with an article here?':'Use zu when going to a person. Zu dem becomes zum and zu der becomes zur.';
+ if(answer==='aus'||answer==='von')return retry?'Is the starting point a country, a person or a workplace?':'Compare aus Italien (country of origin), von der Arbeit (from work) and von der Freundin (from a friend).';
+ if(answer==='vor'||answer==='über')return retry?'Is the person staying on one side of a landmark or crossing it?':'Vor dem Haus describes a position in front of the house. Über die Brücke describes a path across the bridge.';
+ if(answer==='mit')return retry?'The preposition for “with” also describes a means of transport. It takes the dative.':'Mit takes the dative. Compare mit Milch (with milk) and mit dem Bus (by bus).';
+ if(answer==='bei'||answer==='nach')return retry?'The missing preposition takes the dative. Is the cue about a place or a time?':'Bei den Eltern describes a place (at the parents’ home). Nach dem Essen describes a time (after the meal). Both use the dative.';
+ return '';
+}
+
+// Only show a short rule when it helps with the part the learner had to supply.
+export function ruleTip(rule,prompt,answer){
+ switch(rule.id){
+  case 'present':
+   if(answer==='est'||answer==='et')return 'Insert an extra e before ‑st or ‑t after stems like arbeit-, find-, öffn- and rechn-.';
+   if(/\bdu\b/i.test(prompt)&&(answer==='t'||answer==='heißt'))return 'After s, ß, x or z, the du form adds just ‑t. Compare du tanzt with du lernst.';
+   break;
+  case 'personal':
+   if(answer==='wir')return 'A group that includes the speaker takes wir. Anna und ich → wir.';
+   if(['du','ihr','Sie'].includes(answer))return 'Use du for one friend, ihr for several friends and Sie for formal address.';
+   if(answer==='ich')return 'Ich refers to the speaker. Regular verbs usually end in ‑e with ich, but sein becomes bin.';
+   break;
+  case 'modal':{
+   const {headers,rows}=THEORY.modal;
+   const col=headers.findIndex(verb=>prompt.endsWith(`(${MODAL_MEANINGS[verb]})`));
+   if(col<1)return '';
+   return `For “${MODAL_MEANINGS[headers[col]]}”, use ${headers[col]}. Compare ${rows.map(row=>row[0].replaceAll(' / ','/')+' '+row[col]).join(', ')}.`;
+  }
+  case 'perfect':
+   if(prompt.endsWith('(Perfekt)'))return rule.tip;
+   // Falls through when the helper is already present.
+  case 'participle':
+   if(/^(be|er|ver)/.test(answer))return 'Inseparable prefixes such as be-, er- and ver- block ge-. Compare besuchen → besucht.';
+   if(/ieren[”,]/.test(prompt))return 'Verbs with the suffix ‑ieren form the participle without ge-. Compare studieren → studiert.';
+   if(/^(ab|an|auf|ein|mit|um)ge/.test(answer))return 'Put ge- between the separable prefix and the verb stem, as in ein + ge + kauf + t.';
+   if(/^(gebracht|gedacht|gekannt|gewusst)$/.test(answer))return 'Mixed verbs change the stem but keep the regular ‑t ending. Compare bringen → gebracht and denken → gedacht.';
+   return 'Regular participles usually end in ‑t or ‑et (gelernt, gearbeitet). Strong verbs usually take ‑en (geschrieben).';
+  case 'plural':return pluralHint(prompt,answer,false);
+  case 'prepositions':return prepositionHint(prompt,answer,false);
+  case 'local':
+   if(prompt.includes('(Wo'))return rule.tip;
+   if(answer==='an'||answer==='auf'||answer==='in')return 'Compare in der Tasche (inside), auf dem Tisch (on top) and an der Wand (against a surface).';
+   if(answer==='vor'||answer==='hinter')return 'Vor dem Haus means in front of the house. Hinter dem Haus means behind it.';
+   if(answer==='neben'||answer==='zwischen')return 'Neben means next to something. Zwischen locates something between two or more things.';
+   if(answer==='über'||answer==='unter')return 'Compare über dem Tisch (above the table) with unter dem Tisch (under it).';
+   return '';
+  case 'wquestions':
+   if(answer==='Wie')return 'Use wie with an adjective or adverb, as in wie alt, wie spät or wie lange. Also use it in Wie heißt du? and Wie geht es dir?';
+   if(answer.startsWith('Welch'))return 'For “which”, borrow the ending from the article. Der → welcher, die → welche, das → welches.';
+   if(answer==='Mit wem'||answer==='Für wen')return 'Mit takes the dative (wem). Für takes the accusative (wen).';
+   for(const [meaning,forms] of THEORY.wquestions.rows){
+    if(forms.split(' / ').includes(answer.toLowerCase()))return `${meaning} → ${forms}.`;
+   }
+   return '';
+ }
+ return rule.tip||'';
 }
 
 // Before a second try, point to a decision without quoting the solution or the learner's input.
@@ -43,10 +128,14 @@ export function retryHint(id,prompt,answer,slip){
    if(CALENDAR.test(noun))return 'Recall the article shared by weekdays, months and seasons.';
    if(nounForm==='male'||nounForm==='female')return 'Check who the English cue refers to. The final letter alone can be misleading here.';
    if(nounForm==='plural')return 'This noun is plural here. Which article works for every gender in the plural?';
-   if(genderException)return 'This is an exception. Recall the article you learned with the noun instead of relying on its ending.';
-   if(head)return 'Find the last noun in this compound. Its gender decides the article.';
-   if(noun.endsWith('e')&&answer.toLowerCase()!=='die')return 'This noun is an exception to the usual pattern for nouns ending in -e.';
-   return 'Say the noun with its article from memory. Check whether the ending gives you a gender clue.';
+   if(head)return `The last noun in this compound is ${head}. Its gender decides the article.`;
+   if(nounForm==='diminutive')return 'This is a diminutive. Think of the gender shared by small forms in ‑chen and ‑lein.';
+   if(nounForm==='femaleRole')return 'The ending ‑in marks a female role here.';
+   const cue=genderCue(noun,nounForm);
+   if(!cue)return '';
+   const ending=noun.match(cue[0])[0];
+   if(genderException||cue[1]!==answer.toLowerCase())return `This noun is an exception to the usual pattern for ‑${ending}.`;
+   return `The ending ‑${ending} is a gender clue. Which article usually goes with it?`;
   }
   case 'accusative':return 'Find the direct object. Only masculine singular articles change from the subject form here.';
   case 'dative':return 'Find the word that calls for the dative. Check the noun’s gender and whether the cue asks for “the” or “a”.';
@@ -55,7 +144,7 @@ export function retryHint(id,prompt,answer,slip){
   case 'personal':return 'Are you speaking to someone or about them? Check the number and the verb ending.';
   case 'possessive':return /___[.?!]/.test(prompt)?'The noun is missing. Which ending shows the gender of the thing owned?':'Choose the stem for the owner, then match the ending to the thing owned.';
   case 'demonstrative':return 'Imagine the definite article before the noun. Use its case and gender to choose the ending for “this” or “which”.';
-  case 'modal':return 'Use the English cue to choose the meaning, then match the modal verb to the subject.';
+  case 'modal':return 'Choose the modal from the English cue. Ich and er/sie/es share a form. Look for ‑st with du, ‑t with ihr and ‑en with wir, plural sie or formal Sie.';
   case 'perfect':
    if(prompt.endsWith('(Perfekt)')){
     if(prompt.includes('geblieben'))return 'The verb meaning “stay” is an exception. Recall its usual helper and match it to the subject.';
@@ -67,9 +156,7 @@ export function retryHint(id,prompt,answer,slip){
    if(/ieren[”,]/.test(prompt))return 'Check what happens to the usual participle prefix when the verb ends in -ieren.';
    if(slip==='ending')return 'Check the participle ending. Is this a regular verb or a strong one?';
    return 'Look for a prefix on the original verb. Does the participle need ge-, and where would it go?';
-  case 'plural':
-   if(/(?:der|das) \p{L}+(?:er|el|en)[”)]/u.test(prompt)&&!prompt.includes('Hotel'))return 'This type of noun often keeps its ending. Check whether the vowel changes.';
-   return 'Recall the noun with its plural. Check both the ending and the vowel.';
+  case 'plural':return pluralHint(prompt,answer,true);
   case 'comparative':
    if(prompt.includes('comparison word'))return 'Are the two things equal, or does one have more of a quality? Choose the linking word.';
    if(prompt.includes('; equal'))return 'An equality comparison uses the basic adjective. Check whether you added an ending.';
@@ -77,7 +164,7 @@ export function retryHint(id,prompt,answer,slip){
    if(prompt.includes('teuer'))return 'Check whether the final e of the stem drops out before the comparative ending.';
    if(prompt.includes('Sprich bitte'))return 'The sleeping baby is a clue about volume. How does the comparative ending fit after the final e?';
    return 'Compare two things. Check the comparative ending and whether the vowel changes.';
-  case 'prepositions':return 'Use the English cue to identify the relationship. Check whether the case of the following words fits your choice.';
+  case 'prepositions':return prepositionHint(prompt,answer,true);
   case 'local':return prompt.includes('(Wo')?'Is this a location or a new destination? Choose the case, then check the gender.':'The article is already there. Picture the position described by the English cue and supply the preposition.';
   case 'wquestions':return 'Read the reply first. What information does it give? For a person, check their role in the sentence.';
   case 'localadverbs':return 'Is this a position or a direction? For movement, picture where the speaker is standing.';
@@ -92,7 +179,7 @@ export function retryHint(id,prompt,answer,slip){
    return 'Check the stem vowel for a change from e to i or ie. Otherwise consider whether the command needs a final vowel.';
   case 'wordorder':return 'Find the verb that changes with the subject. Is this a statement or a question?';
   case 'because':return 'Find the verb that changes with the subject. Where does it go in a subordinate clause?';
-  default:return prompt.includes('___')?'Read both sides of the gap. Which form fits here?':'Check what the task asks you to change and which words should stay the same.';
+  default:return '';
  }
 }
 
